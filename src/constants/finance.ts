@@ -21,6 +21,7 @@ export const STORAGE_KEYS = {
   ACTIVE_ACCOUNT: 'kaskeluarga_active_account_v1',
   READ_NOTIFICATIONS: 'kaskeluarga_read_notif_v1',
   THEME: 'kaskeluarga_theme_v1',
+  GOOGLE_SHEETS_CONFIG: 'kaskeluarga_google_sheets_v1',
   INITIALIZED: 'kaskeluarga_initialized_v1',
 } as const;
 

@@ -46,6 +46,18 @@ import {
   EXPENSE_CATEGORIES,
   STORAGE_KEYS,
 } from './constants/finance';
+import type { User } from 'firebase/auth';
+import {
+  getGoogleAccessToken,
+  googleSignIn,
+  googleSignOut,
+  initGoogleAuth,
+  invalidateGoogleAccessToken,
+} from './services/googleAuth';
+import {
+  appendTransactionsToSpreadsheet,
+  GoogleWorkspaceError,
+} from './services/googleWorkspace';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import type {
   AccountId,
@@ -56,6 +68,7 @@ import type {
   CategoryId,
   EWalletAccount,
   FamilyMember,
+  GoogleSheetsConfig,
   MemberId,
   ThemeMode,
   ToastNotice,
@@ -92,6 +105,34 @@ function loadInitialTheme(): ThemeMode {
     // Ignore
   }
   return 'light';
+}
+
+function loadInitialSheetsConfig(): GoogleSheetsConfig | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.GOOGLE_SHEETS_CONFIG);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<GoogleSheetsConfig>;
+    if (
+      parsed &&
+      typeof parsed.spreadsheetId === 'string' &&
+      parsed.spreadsheetId.trim()
+    ) {
+      return {
+        spreadsheetId: parsed.spreadsheetId,
+        spreadsheetTitle: parsed.spreadsheetTitle || 'Laporan KasKeluarga',
+        spreadsheetUrl:
+          parsed.spreadsheetUrl ||
+          `https://docs.google.com/spreadsheets/d/${encodeURIComponent(
+            parsed.spreadsheetId,
+          )}`,
+        autoLogTransactions: Boolean(parsed.autoLogTransactions),
+        lastSyncedAt: parsed.lastSyncedAt,
+      };
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
 }
 
 function loadInitialState(): {
@@ -245,8 +286,8 @@ const VIEW_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
     subtitle: 'Kelola akun masuk Suami/Istri, kunci PIN, dan pasang aplikasi Android PWA/APK.',
   },
   backup: {
-    title: 'Data & Cadangan',
-    subtitle: 'Penyimpanan lokal browser serta ekspor dan impor file CSV atau JSON.',
+    title: 'Data & Cadangan Cloud',
+    subtitle: 'Backup cloud Google Drive, laporan otomatis Google Sheets, serta ekspor/impor CSV & JSON.',
   },
 };
 
@@ -292,6 +333,13 @@ export default function App() {
   const [toast, setToast] = useState<ToastNotice | null>(null);
 
   const { isInstallable, isInstalled, install } = usePWAInstall();
+
+  const [googleUser, setGoogleUser] = useState<User | null>(null);
+  const [needsGoogleAuth, setNeedsGoogleAuth] = useState<boolean>(true);
+  const [isGoogleSigningIn, setIsGoogleSigningIn] = useState<boolean>(false);
+  const [sheetsConfig, setSheetsConfig] = useState<GoogleSheetsConfig | null>(
+    loadInitialSheetsConfig,
+  );
 
   const [browserPermission, setBrowserPermission] = useState<
     NotificationPermission | 'unsupported'
@@ -370,6 +418,35 @@ export default function App() {
   }, [readNotifications]);
 
   useEffect(() => {
+    const unsubscribe = initGoogleAuth(
+      (user) => {
+        setGoogleUser(user);
+        setNeedsGoogleAuth(false);
+      },
+      () => {
+        setGoogleUser(null);
+        setNeedsGoogleAuth(true);
+      },
+    );
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (sheetsConfig) {
+        localStorage.setItem(
+          STORAGE_KEYS.GOOGLE_SHEETS_CONFIG,
+          JSON.stringify(sheetsConfig),
+        );
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.GOOGLE_SHEETS_CONFIG);
+      }
+    } catch {
+      // Ignore
+    }
+  }, [sheetsConfig]);
+
+  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 3500);
     return () => window.clearTimeout(timer);
@@ -377,6 +454,76 @@ export default function App() {
 
   const notify = (tone: ToastNotice['tone'], message: string) => {
     setToast({ id: generateId(), tone, message });
+  };
+
+  const handleGoogleSignIn = async () => {
+    setIsGoogleSigningIn(true);
+    try {
+      const result = await googleSignIn();
+      setGoogleUser(result.user);
+      setNeedsGoogleAuth(false);
+      notify('success', 'Berhasil terhubung dengan Google Drive & Google Sheets.');
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Gagal masuk dengan Google. Pastikan pop-up tidak diblokir.';
+      notify('error', msg);
+    } finally {
+      setIsGoogleSigningIn(false);
+    }
+  };
+
+  const handleGoogleSignOut = async () => {
+    await googleSignOut();
+    setGoogleUser(null);
+    setNeedsGoogleAuth(true);
+    notify('info', 'Koneksi akun Google diputus.');
+  };
+
+  const autoLogTransactionsToSheets = (newItems: Transaction[]) => {
+    if (
+      !sheetsConfig?.autoLogTransactions ||
+      !sheetsConfig.spreadsheetId ||
+      newItems.length === 0
+    ) {
+      return;
+    }
+
+    const token = getGoogleAccessToken();
+    if (!token) {
+      setNeedsGoogleAuth(true);
+      notify(
+        'info',
+        'Catat otomatis Google Sheets menunggu Sign in with Google di menu Data & Cadangan.',
+      );
+      return;
+    }
+
+    void appendTransactionsToSpreadsheet(
+      token,
+      sheetsConfig.spreadsheetId,
+      newItems,
+      members,
+      ewallets,
+    )
+      .then(() => {
+        setSheetsConfig((prev) =>
+          prev ? { ...prev, lastSyncedAt: new Date().toISOString() } : prev,
+        );
+      })
+      .catch((err) => {
+        if (err instanceof GoogleWorkspaceError && err.status === 401) {
+          invalidateGoogleAccessToken();
+          setNeedsGoogleAuth(true);
+          notify(
+            'error',
+            'Sesi Google berakhir; silakan masuk ulang untuk melanjutkan catat otomatis Sheets.',
+          );
+          return;
+        }
+        notify('error', 'Transaksi tersimpan lokal, namun gagal mencatat ke Google Sheets.');
+      });
   };
 
   const currentMonthKey = getCurrentMonthKey();
@@ -534,6 +681,7 @@ export default function App() {
       setTransactions((prev) => [created, ...prev]);
       setSelectedMonth(getMonthKey(payload.date));
       notify('success', 'Transaksi baru berhasil dicatat.');
+      autoLogTransactionsToSheets([created]);
     }
   };
 
@@ -548,6 +696,7 @@ export default function App() {
       setSelectedMonth(getMonthKey(createdItems[0].date));
     }
     notify('success', `${createdItems.length} transaksi dari WhatsApp berhasil disimpan.`);
+    autoLogTransactionsToSheets(createdItems);
   };
 
   const handleDeleteTransaction = (id: string) => {
@@ -627,6 +776,7 @@ export default function App() {
         createdAt: new Date().toISOString(),
       };
       setTransactions((prev) => [tx, ...prev]);
+      autoLogTransactionsToSheets([tx]);
     }
     notify('success', `${bill.title} ditandai lunas dan dicatat ke pengeluaran.`);
   };
@@ -697,6 +847,7 @@ export default function App() {
         createdAt: new Date().toISOString(),
       };
       setTransactions((prev) => [tx, ...prev]);
+      autoLogTransactionsToSheets([tx]);
     }
     notify('success', `Saldo ${wallet.label} ditambah ${formatIDR(amount)}.`);
   };
@@ -1363,6 +1514,17 @@ export default function App() {
               members={members}
               bills={bills}
               ewallets={ewallets}
+              googleUser={googleUser}
+              needsGoogleAuth={needsGoogleAuth}
+              isGoogleSigningIn={isGoogleSigningIn}
+              sheetsConfig={sheetsConfig}
+              onGoogleSignIn={handleGoogleSignIn}
+              onGoogleSignOut={handleGoogleSignOut}
+              onRequireGoogleReauth={() => {
+                setGoogleUser(null);
+                setNeedsGoogleAuth(true);
+              }}
+              onUpdateSheetsConfig={setSheetsConfig}
               onImportData={handleImportData}
               onResetSampleData={handleResetSampleData}
               onClearAllData={handleClearAllData}

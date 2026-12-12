@@ -136,3 +136,27 @@ export interface ToastNotice {
   tone: 'success' | 'error' | 'info';
   message: string;
 }
+
+export interface DriveBackupFile {
+  id: string;
+  name: string;
+  modifiedTime: string;
+  sizeBytes?: number;
+  webViewLink?: string;
+}
+
+export interface SpreadsheetOption {
+  id: string;
+  name: string;
+  modifiedTime?: string;
+  webViewLink?: string;
+}
+
+export interface GoogleSheetsConfig {
+  spreadsheetId: string;
+  spreadsheetTitle: string;
+  spreadsheetUrl: string;
+  autoLogTransactions: boolean;
+  lastSyncedAt?: string;
+}
+

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   Database,
   Download,
@@ -12,6 +13,7 @@ import type {
   BudgetMap,
   EWalletAccount,
   FamilyMember,
+  GoogleSheetsConfig,
   Transaction,
 } from '../types/finance';
 import {
@@ -22,6 +24,7 @@ import {
   importTransactionsFromCSV,
   triggerFileDownload,
 } from '../utils/format';
+import { CloudBackupPanel } from './CloudBackupPanel';
 
 interface BackupViewProps {
   transactions: Transaction[];
@@ -29,6 +32,14 @@ interface BackupViewProps {
   members: FamilyMember[];
   bills: BillReminder[];
   ewallets: EWalletAccount[];
+  googleUser: User | null;
+  needsGoogleAuth: boolean;
+  isGoogleSigningIn: boolean;
+  sheetsConfig: GoogleSheetsConfig | null;
+  onGoogleSignIn: () => Promise<void>;
+  onGoogleSignOut: () => Promise<void>;
+  onRequireGoogleReauth: () => void;
+  onUpdateSheetsConfig: (config: GoogleSheetsConfig | null) => void;
   onImportData: (
     importedTransactions: Transaction[],
     importedBudgets: BudgetMap | undefined,
@@ -48,6 +59,14 @@ export function BackupView({
   members,
   bills,
   ewallets,
+  googleUser,
+  needsGoogleAuth,
+  isGoogleSigningIn,
+  sheetsConfig,
+  onGoogleSignIn,
+  onGoogleSignOut,
+  onRequireGoogleReauth,
+  onUpdateSheetsConfig,
   onImportData,
   onResetSampleData,
   onClearAllData,
@@ -126,6 +145,24 @@ export function BackupView({
 
   return (
     <div className="space-y-6">
+      <CloudBackupPanel
+        transactions={transactions}
+        budgets={budgets}
+        members={members}
+        bills={bills}
+        ewallets={ewallets}
+        googleUser={googleUser}
+        needsGoogleAuth={needsGoogleAuth}
+        isGoogleSigningIn={isGoogleSigningIn}
+        sheetsConfig={sheetsConfig}
+        onGoogleSignIn={onGoogleSignIn}
+        onGoogleSignOut={onGoogleSignOut}
+        onRequireGoogleReauth={onRequireGoogleReauth}
+        onUpdateSheetsConfig={onUpdateSheetsConfig}
+        onImportData={onImportData}
+        onNotify={onNotify}
+      />
+
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6">
         <div className="flex items-start gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
