@@ -80,6 +80,26 @@ Buka `http://localhost:3000` di browser untuk mengakses aplikasi.
 
 ---
 
+## Deploy Online ke Vercel (`vercel.app`)
+
+Proyek ini sudah dilengkapi konfigurasi **`vercel.json`** agar build Vite, routing SPA, serta Service Worker PWA berjalan lancar di Vercel tanpa perlu pengaturan Environment Variable tambahan.
+
+### Cara 1: Lewat GitHub + Dashboard Vercel (Disarankan)
+1. Push seluruh kode proyek ke repositori GitHub Anda.
+2. Buka [vercel.com](https://vercel.com), login, lalu klik **Add New... → Project**.
+3. Pilih repositori proyek **KasKeluarga**.
+4. Vercel akan otomatis membaca `vercel.json` (`Framework: Vite`, `Build Command: npm run build`, `Output Directory: dist`).
+5. Klik **Deploy** dan tunggu proses selesai hingga mendapatkan URL aktif `*.vercel.app`.
+
+### Cara 2: Lewat Vercel CLI
+```bash
+npm install
+npx vercel login
+npx vercel --prod
+```
+
+---
+
 ## Instalasi di Android (PWA & Build APK)
 
 ### Opsi 1: Instal Langsung sebagai PWA (Paling Cepat)
@@ -121,6 +141,7 @@ Gaji bonus lembur masuk 1.2jt transfer bank
 
 ```text
 ├── capacitor.config.json       # Konfigurasi Capacitor untuk build Android APK
+├── vercel.json                 # Konfigurasi deploy Vercel (Vite, SPA rewrite, cache PWA)
 ├── index.html                  # Entry HTML & meta tag PWA
 ├── metadata.json               # Metadata aplikasi KasKeluarga
 ├── package.json                # Skrip dan daftar dependensi
