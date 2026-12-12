@@ -1,0 +1,6 @@
+{
+  "name": "KasKeluarga",
+  "description": "Aplikasi web manajemen keuangan pribadi dan keluarga dalam format Rupiah (IDR) dengan dashboard ringkas, pencatatan cepat, anggaran bulanan, filter riwayat, serta ekspor/impor CSV dan JSON.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
