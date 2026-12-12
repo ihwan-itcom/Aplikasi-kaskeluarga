@@ -3,13 +3,18 @@ import {
   ArrowDownLeft,
   ArrowRight,
   ArrowUpRight,
+  BellRing,
   CalendarClock,
   CheckCircle2,
   MessageSquarePlus,
   Pencil,
+  PieChart,
+  PiggyBank,
   Plus,
+  Receipt,
   ShieldAlert,
   Smartphone,
+  Wallet,
 } from 'lucide-react';
 import { CATEGORY_MAP, EXPENSE_CATEGORIES } from '../constants/finance';
 import type {
@@ -176,8 +181,13 @@ export function DashboardView({
       <section aria-label="Ringkasan Keuangan" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Saldo</span>
-            <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">Akumulasi</span>
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span className="w-7 h-7 rounded-lg bg-teal-50 dark:bg-teal-950/70 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+                <Wallet className="w-4 h-4" />
+              </span>
+              Total Saldo
+            </span>
+            <span className="text-[11px] font-medium text-teal-700 dark:text-teal-400">Akumulasi</span>
           </div>
           <p
             className={`mt-3 text-2xl font-bold font-mono tabular-nums tracking-tight ${
@@ -201,7 +211,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onNavigateTab('ewallets')}
-              className="inline-flex items-center gap-1 text-teal-700 dark:text-teal-400 font-medium hover:underline shrink-0"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/60 shrink-0 transition-colors"
             >
               <Smartphone className="w-3 h-3" />
               E-Wallet
@@ -211,9 +221,13 @@ export function DashboardView({
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Pemasukan</span>
-            <span className="text-emerald-700 dark:text-emerald-400 flex items-center gap-1 text-xs font-medium">
-              <ArrowDownLeft className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <ArrowDownLeft className="w-4 h-4" />
+              </span>
+              Pemasukan
+            </span>
+            <span className="text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold">
               Masuk
             </span>
           </div>
@@ -225,9 +239,13 @@ export function DashboardView({
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Pengeluaran</span>
-            <span className="text-rose-700 dark:text-rose-400 flex items-center gap-1 text-xs font-medium">
-              <ArrowUpRight className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span className="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                <ArrowUpRight className="w-4 h-4" />
+              </span>
+              Pengeluaran
+            </span>
+            <span className="text-rose-700 dark:text-rose-400 text-[11px] font-semibold">
               Keluar
             </span>
           </div>
@@ -243,11 +261,16 @@ export function DashboardView({
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Sisa Anggaran</span>
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              <span className="w-7 h-7 rounded-lg bg-violet-50 dark:bg-violet-950/70 text-violet-600 dark:text-violet-400 flex items-center justify-center">
+                <PiggyBank className="w-4 h-4" />
+              </span>
+              Sisa Anggaran
+            </span>
             <button
               type="button"
               onClick={() => onNavigateTab('budgets')}
-              className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
+              className="text-xs font-semibold text-violet-700 dark:text-violet-400 hover:underline"
             >
               Atur batas
             </button>
@@ -275,18 +298,23 @@ export function DashboardView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <section className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
-            <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                Grafik Kategori Pengeluaran
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Klik kategori untuk lihat riwayat · {monthLabel}
-              </p>
+            <div className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-xl bg-violet-50 dark:bg-violet-950/70 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                <PieChart className="w-4.5 h-4.5" />
+              </span>
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  Grafik Kategori Pengeluaran
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Klik kategori untuk lihat riwayat · {monthLabel}
+                </p>
+              </div>
             </div>
             <button
               type="button"
               onClick={() => onNavigateTab('analytics')}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-xs font-semibold text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/60 transition-colors whitespace-nowrap"
             >
               Analitik lengkap
               <ArrowRight className="w-3.5 h-3.5" />
@@ -305,20 +333,25 @@ export function DashboardView({
           {/* Pantauan Anggaran */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
-              <div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  Pantauan Anggaran
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  {warningBudgets.length > 0
-                    ? `${warningBudgets.length} kategori perlu perhatian`
-                    : 'Semua kategori dalam batas aman'}
-                </p>
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <PiggyBank className="w-4 h-4" />
+                </span>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    Pantauan Anggaran
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {warningBudgets.length > 0
+                      ? `${warningBudgets.length} kategori perlu perhatian`
+                      : 'Semua kategori dalam batas aman'}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigateTab('budgets')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors whitespace-nowrap"
               >
                 Kelola
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -393,13 +426,18 @@ export function DashboardView({
           {/* Tagihan Mendatang */}
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                Pengingat Tagihan Terdekat
-              </h3>
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <BellRing className="w-3.5 h-3.5" />
+                </span>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  Pengingat Tagihan Terdekat
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => onNavigateTab('bills')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors"
               >
                 Semua tagihan
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -455,20 +493,25 @@ export function DashboardView({
       {/* Recent Transactions */}
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Transaksi Terbaru
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Aktivitas tercatat pada {monthLabel}
-            </p>
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/70 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+              <Receipt className="w-4.5 h-4.5" />
+            </span>
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                Transaksi Terbaru
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Aktivitas tercatat pada {monthLabel}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => onNavigateTab('history')}
-              className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:underline whitespace-nowrap mr-1"
+              className="px-2.5 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-xs font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors whitespace-nowrap"
             >
               Semua riwayat
             </button>
@@ -477,7 +520,7 @@ export function DashboardView({
               onClick={onOpenWhatsApp}
               className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 rounded-xl transition-colors whitespace-nowrap"
             >
-              <MessageSquarePlus className="w-3.5 h-3.5" />
+              <MessageSquarePlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               Input WA
             </button>
             <button
@@ -566,7 +609,7 @@ export function DashboardView({
                       type="button"
                       onClick={() => onEditTransaction(tx)}
                       aria-label={`Edit transaksi ${tx.note || cat?.label}`}
-                      className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-sky-600 dark:text-sky-400 bg-sky-50/70 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>

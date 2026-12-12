@@ -332,7 +332,7 @@ export function BillsView({
                         <button
                           type="button"
                           onClick={() => onUnpayBill(bill.id, selectedMonth)}
-                          className="min-h-[38px] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors whitespace-nowrap"
+                          className="min-h-[38px] px-3 py-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 rounded-xl transition-colors whitespace-nowrap"
                         >
                           Batalkan Lunas
                         </button>
@@ -373,7 +373,7 @@ export function BillsView({
                             type="button"
                             onClick={() => openEditForm(bill)}
                             aria-label={`Edit tagihan ${bill.title}`}
-                            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-sky-600 dark:text-sky-400 bg-sky-50/70 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors"
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
@@ -381,7 +381,7 @@ export function BillsView({
                             type="button"
                             onClick={() => setConfirmDeleteId(bill.id)}
                             aria-label={`Hapus tagihan ${bill.title}`}
-                            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
+                            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-rose-600 dark:text-rose-400 bg-rose-50/70 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 transition-colors"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
