@@ -1,4 +1,7 @@
-import type { WhatsAppInboxItem } from '../types/finance';
+import type {
+  WhatsAppInboxItem,
+  WhatsAppWebhookReplyMode,
+} from '../types/finance';
 import { normalizeIndonesianPhone } from '../utils/format';
 
 export class WhatsAppSyncError extends Error {
@@ -10,11 +13,16 @@ export class WhatsAppSyncError extends Error {
   }
 }
 
-export function getWebhookUrl(syncToken: string): string {
+export function getWebhookUrl(
+  syncToken: string,
+  replyMode: WhatsAppWebhookReplyMode = 'text',
+): string {
+  const basePath = `/api/whatsapp/webhook?token=${encodeURIComponent(syncToken)}`;
+  const suffix = replyMode && replyMode !== 'text' ? `&reply=${replyMode}` : '';
   if (typeof window === 'undefined') {
-    return `/api/whatsapp/webhook?token=${encodeURIComponent(syncToken)}`;
+    return `${basePath}${suffix}`;
   }
-  return `${window.location.origin}/api/whatsapp/webhook?token=${encodeURIComponent(syncToken)}`;
+  return `${window.location.origin}${basePath}${suffix}`;
 }
 
 export async function checkWhatsAppSyncHealth(): Promise<boolean> {
@@ -80,9 +88,9 @@ export async function sendWhatsAppWebhookTest(
     message: string;
     provider?: string;
   },
-): Promise<{ queued: number }> {
+): Promise<{ queued: number; message?: string; reply?: string }> {
   const res = await fetch(
-    `/api/whatsapp/webhook?token=${encodeURIComponent(syncToken)}`,
+    `/api/whatsapp/webhook?token=${encodeURIComponent(syncToken)}&reply=json`,
     {
       method: 'POST',
       headers: {
@@ -104,8 +112,16 @@ export async function sendWhatsAppWebhookTest(
     );
   }
 
-  const data = (await res.json()) as { queued?: number };
-  return { queued: Number(data.queued) || 0 };
+  const data = (await res.json()) as {
+    queued?: number;
+    message?: string;
+    reply?: string;
+  };
+  return {
+    queued: Number(data.queued) || 0,
+    message: data.message,
+    reply: data.reply,
+  };
 }
 
 export function buildWhatsAppSendUrl(phoneRaw: string, text: string): string {

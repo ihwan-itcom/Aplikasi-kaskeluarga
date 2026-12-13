@@ -5,10 +5,9 @@ import http from 'node:http';
 import path from 'node:path';
 import {
   acknowledgeWhatsAppInbox,
-  enqueueWhatsAppMessages,
-  extractIncomingWhatsAppMessages,
   isValidSyncToken,
   listWhatsAppInbox,
+  processIncomingWebhookPayload,
   timingSafeCompare,
   verifyMetaSignature,
 } from './src/server/whatsappStore.ts';
@@ -62,7 +61,7 @@ async function startServer() {
     res.status(403).json({ error: 'Verifikasi webhook gagal.' });
   });
 
-  // Receive incoming messages from Fonnte, Wablas, Meta Cloud API, or Android MacroDroid/Tasker
+  // Receive incoming messages from Fonnte, Wablas, AutoResponder, Meta Cloud API, or Android MacroDroid/Tasker
   app.post('/api/whatsapp/webhook', (req, res) => {
     const appSecret = process.env.WHATSAPP_APP_SECRET || '';
     const sigHeader = req.header('x-hub-signature-256');
@@ -82,20 +81,34 @@ async function startServer() {
     const syncToken = queryToken || headerToken;
 
     if (!isValidSyncToken(syncToken)) {
-      res.status(401).json({
-        error: 'Token sinkronisasi tidak valid. Sertakan ?token=<syncToken> atau Bearer token.',
-      });
+      const isAuto =
+        req.query.reply === 'autoresponder' ||
+        (req.body && typeof req.body === 'object' && Boolean((req.body as Record<string, unknown>).query));
+      if (isAuto) {
+        res.status(200).json({
+          replies: [{ message: '⚠️ Token sinkronisasi WhatsApp tidak valid. Periksa token di Pengaturan KasKeluarga.' }],
+        });
+        return;
+      }
+      res.status(401).json({ error: 'Token sinkronisasi tidak valid.' });
       return;
     }
 
-    const messages = extractIncomingWhatsAppMessages(req.body);
-    if (messages.length === 0) {
-      res.status(200).json({ ok: true, queued: 0, message: 'Tidak ada teks pesan transaksi.' });
+    const replyParam = typeof req.query.reply === 'string' ? req.query.reply : undefined;
+    const result = processIncomingWebhookPayload(syncToken, req.body, replyParam);
+
+    if (result.contentType === 'none') {
+      res.status(result.statusCode).end();
       return;
     }
-
-    const saved = enqueueWhatsAppMessages(syncToken, messages);
-    res.status(200).json({ ok: true, queued: saved.length, ids: saved.map((s) => s.id) });
+    if (result.contentType === 'text/plain') {
+      res
+        .status(result.statusCode)
+        .type('text/plain; charset=utf-8')
+        .send(String(result.body ?? ''));
+      return;
+    }
+    res.status(result.statusCode).json(result.body);
   });
 
   // Poll queued incoming WhatsApp messages (authenticated via Bearer syncToken)

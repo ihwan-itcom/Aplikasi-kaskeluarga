@@ -35,11 +35,13 @@ import type {
   WhatsAppInboxItem,
   WhatsAppProviderPreset,
   WhatsAppSyncConfig,
+  WhatsAppWebhookReplyMode,
 } from '../types/finance';
 import {
   buildWhatsAppBillsReport,
   buildWhatsAppEWalletReport,
   buildWhatsAppMonthlyReport,
+  cleanWhatsAppJid,
   formatIDR,
   parseWhatsAppMessages,
 } from '../utils/format';
@@ -105,9 +107,11 @@ export function WhatsAppSyncView({
     void checkWhatsAppSyncHealth().then(setServerOnline);
   }, []);
 
+  const replyMode: WhatsAppWebhookReplyMode = waConfig.replyMode ?? 'text';
+
   const webhookUrl = useMemo(
-    () => getWebhookUrl(waConfig.syncToken),
-    [waConfig.syncToken],
+    () => getWebhookUrl(waConfig.syncToken, replyMode),
+    [waConfig.syncToken, replyMode],
   );
 
   const handleCopy = async (id: string, value: string, label: string) => {
@@ -160,12 +164,20 @@ export function WhatsAppSyncView({
       const memberName =
         members.find((m) => m.id === testSenderMember)?.name ?? testSenderMember;
 
-      await sendWhatsAppWebhookTest(waConfig.syncToken, {
+      const res = await sendWhatsAppWebhookTest(waConfig.syncToken, {
         senderPhone: boundPhone,
         senderName: memberName,
         message: testMessage.trim(),
         provider: waConfig.providerPreset,
       });
+
+      if (res.queued === 0) {
+        onNotify(
+          'info',
+          res.message || 'Pesan tidak mengandung nominal transaksi yang valid.',
+        );
+        return;
+      }
 
       await onSyncNow();
       setServerOnline(true);
@@ -194,7 +206,7 @@ export function WhatsAppSyncView({
       });
       return {
         item,
-        draft: drafts[0] ?? null,
+        drafts,
       };
     });
   }, [inboxItems, members, waConfig.phoneBindings]);
@@ -227,6 +239,7 @@ export function WhatsAppSyncView({
 
   const presetTabs: { id: WhatsAppProviderPreset; label: string }[] = [
     { id: 'android_macro', label: 'HP Android (Gratis)' },
+    { id: 'autoresponder', label: 'AutoResponder / WhatsAuto' },
     { id: 'fonnte', label: 'Fonnte' },
     { id: 'wablas', label: 'Wablas' },
     { id: 'meta_cloud', label: 'Meta Cloud API' },
@@ -382,51 +395,66 @@ export function WhatsAppSyncView({
           </div>
         ) : (
           <div className="space-y-3">
-            {parsedInbox.map(({ item, draft }) => {
-              const catLabel = draft
-                ? CATEGORIES.find((c) => c.id === draft.category)?.label ?? draft.category
-                : 'Tidak terdeteksi';
-              const memberName = draft
-                ? members.find((m) => m.id === draft.memberId)?.name ?? draft.memberId
-                : item.senderName || item.senderPhone || 'Pengirim';
+            {parsedInbox.map(({ item, drafts }) => {
+              const primaryDraft = drafts[0] ?? null;
+              const cleanPhone = cleanWhatsAppJid(item.senderPhone);
 
               return (
                 <div
                   key={item.id}
                   className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="font-bold text-slate-900 dark:text-slate-100">
-                        {item.senderName || item.senderPhone || 'WhatsApp'}
+                        {item.senderName || cleanPhone || 'WhatsApp'}
                       </span>
-                      {item.senderPhone && (
+                      {cleanPhone && (
                         <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                          ({item.senderPhone})
+                          ({cleanPhone})
                         </span>
                       )}
                       <span className="text-[11px] text-slate-400">
-                        · {new Date(item.receivedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+                        ·{' '}
+                        {new Date(item.receivedAt).toLocaleTimeString('id-ID', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
                       </span>
                     </div>
-                    <p className="text-sm text-slate-800 dark:text-slate-200 font-medium break-words">
+                    <p className="text-sm text-slate-800 dark:text-slate-200 font-medium break-words whitespace-pre-line">
                       “{item.text}”
                     </p>
-                    {draft ? (
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
-                        <span
-                          className={`font-bold font-mono ${
-                            draft.type === 'income'
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-rose-700 dark:text-rose-400'
-                          }`}
-                        >
-                          {draft.type === 'income' ? '+' : '-'}
-                          {formatIDR(draft.amount)}
-                        </span>
-                        <span>· {catLabel}</span>
-                        <span>· {memberName}</span>
-                        <span>· {draft.paymentMethod}</span>
+                    {drafts.length > 0 ? (
+                      <div className="space-y-1">
+                        {drafts.map((d) => {
+                          const catLabel =
+                            CATEGORIES.find((c) => c.id === d.category)?.label ??
+                            d.category;
+                          const memberName =
+                            members.find((m) => m.id === d.memberId)?.name ??
+                            d.memberId;
+                          return (
+                            <div
+                              key={d.id}
+                              className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300"
+                            >
+                              <span
+                                className={`font-bold font-mono ${
+                                  d.type === 'income'
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-rose-700 dark:text-rose-400'
+                                }`}
+                              >
+                                {d.type === 'income' ? '+' : '-'}
+                                {formatIDR(d.amount)}
+                              </span>
+                              <span>· {catLabel}</span>
+                              <span>· {memberName}</span>
+                              <span>· {d.paymentMethod}</span>
+                            </div>
+                          );
+                        })}
                       </div>
                     ) : (
                       <p className="text-[11px] text-amber-700 dark:text-amber-300">
@@ -436,30 +464,34 @@ export function WhatsAppSyncView({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    {draft && (
+                    {primaryDraft && (
                       <button
                         type="button"
-                        onClick={() =>
-                          void onSaveInboxItem(
-                            item.id,
-                            {
-                              type: draft.type,
-                              amount: draft.amount,
-                              date: draft.date,
-                              category: draft.category,
-                              paymentMethod: draft.paymentMethod,
-                              memberId: draft.memberId,
-                              scope: draft.scope,
-                              note: draft.note,
-                              source: 'whatsapp',
-                            },
-                            draft.fingerprint,
-                          )
-                        }
+                        onClick={async () => {
+                          for (const d of drafts) {
+                            await onSaveInboxItem(
+                              item.id,
+                              {
+                                type: d.type,
+                                amount: d.amount,
+                                date: d.date,
+                                category: d.category,
+                                paymentMethod: d.paymentMethod,
+                                memberId: d.memberId,
+                                scope: d.scope,
+                                note: d.note,
+                                source: 'whatsapp',
+                              },
+                              d.fingerprint,
+                            );
+                          }
+                        }}
                         className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors"
                       >
                         <Check className="w-3.5 h-3.5" />
-                        Catat ke Kas
+                        {drafts.length > 1
+                          ? `Catat ${drafts.length} Item`
+                          : 'Catat ke Kas'}
                       </button>
                     )}
                     <button
@@ -576,7 +608,7 @@ export function WhatsAppSyncView({
             </button>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-3">
             <div className="flex items-center gap-2">
               <input
                 type="text"
@@ -598,6 +630,36 @@ export function WhatsAppSyncView({
                 Salin
               </button>
             </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70">
+              <div className="min-w-0">
+                <label
+                  htmlFor="wa-reply-mode"
+                  className="block text-xs font-semibold text-slate-800 dark:text-slate-200"
+                >
+                  Mode Balasan Bot WhatsApp
+                </label>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Mencegah bot membalas kode JSON mentah atau membalas laporan keluar.
+                </p>
+              </div>
+              <select
+                id="wa-reply-mode"
+                value={replyMode}
+                onChange={(e) =>
+                  onUpdateWaConfig((prev) => ({
+                    ...prev,
+                    replyMode: e.target.value as WhatsAppWebhookReplyMode,
+                  }))
+                }
+                className="min-h-[36px] px-2.5 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-200 shrink-0"
+              >
+                <option value="text">Balasan Teks Rapi (Disarankan)</option>
+                <option value="silent">Senyap (Tanpa Balasan Chat)</option>
+                <option value="autoresponder">Format AutoResponder WA</option>
+                <option value="json">JSON Mentah (API / Developer)</option>
+              </select>
+            </div>
           </div>
 
           {/* Provider Guide Tabs */}
@@ -609,12 +671,19 @@ export function WhatsAppSyncView({
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const nextReplyMode: WhatsAppWebhookReplyMode =
+                        tab.id === 'autoresponder'
+                          ? 'autoresponder'
+                          : replyMode === 'autoresponder'
+                            ? 'text'
+                            : replyMode;
                       onUpdateWaConfig((prev) => ({
                         ...prev,
                         providerPreset: tab.id,
-                      }))
-                    }
+                        replyMode: nextReplyMode,
+                      }));
+                    }}
                     className={`min-h-[32px] px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition-colors ${
                       active
                         ? 'bg-emerald-600 text-white border-emerald-600'
@@ -645,6 +714,24 @@ export function WhatsAppSyncView({
                   </pre>
                 </>
               )}
+              {waConfig.providerPreset === 'autoresponder' && (
+                <>
+                  <p className="font-semibold text-slate-900 dark:text-slate-100">
+                    Cara Hubungkan dengan AutoResponder for WA / WhatsAuto:
+                  </p>
+                  <p>
+                    1. Buat aturan untuk pesan masuk (contoh pola <code>*</code>) dan pilih{' '}
+                    <strong>Connect to Web Server / Webhook</strong>.
+                  </p>
+                  <p>
+                    2. Pastikan Mode Balasan di atas disetel ke{' '}
+                    <strong>Format AutoResponder WA</strong> (atau <strong>Senyap</strong> untuk WhatsAuto tanpa balasan), lalu salin URL Webhook.
+                  </p>
+                  <p>
+                    3. Pesan laporan keluar KasKeluarga &amp; chat biasa tanpa nominal otomatis diabaikan agar tidak memicu balasan berulang.
+                  </p>
+                </>
+              )}
               {waConfig.providerPreset === 'fonnte' && (
                 <>
                   <p className="font-semibold text-slate-900 dark:text-slate-100">
@@ -655,7 +742,8 @@ export function WhatsAppSyncView({
                     2. Tempel URL Webhook di atas pada kolom <strong>Webhook URL</strong>, lalu simpan.
                   </p>
                   <p>
-                    3. Setiap pesan chat transaksi yang masuk ke nomor WA tersebut otomatis dikirim ke KasKeluarga.
+                    3. Jika memakai bot autoreply yang meneruskan isi respons HTTP, pilih Mode Balasan{' '}
+                    <strong>Balasan Teks Rapi</strong> atau <strong>Senyap</strong>.
                   </p>
                 </>
               )}

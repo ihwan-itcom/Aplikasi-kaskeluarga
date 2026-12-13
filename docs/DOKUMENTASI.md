@@ -86,8 +86,13 @@ Fitur **Sinkron WhatsApp** memungkinkan pencatatan dua arah antara WhatsApp kelu
 
 #### A. Webhook Real-Time (`/api/whatsapp/webhook`)
 1. Buka **Pengaturan → Sinkron WhatsApp**.
-2. Salin **URL Webhook Sinkronisasi** yang sudah berisi `token` unik milik Anda.
-3. Pilih metode integrasi yang Anda gunakan:
+2. Pilih **Mode Balasan Bot WhatsApp** sesuai kebutuhan:
+   - **Balasan Teks Rapi** *(Disarankan / Default)*: Membalas ringkasan transaksi yang dicatat dalam format teks WhatsApp rapi, dan otomatis diam (`204 No Content`) untuk laporan keluar KasKeluarga atau chat biasa tanpa nominal.
+   - **Senyap (Tanpa Balasan Chat)** (`&reply=silent`): Mengantrekan transaksi tanpa mengirim balasan apa pun ke chat.
+   - **Format AutoResponder WA** (`&reply=autoresponder`): Menghasilkan format JSON `{"replies":[{"message":"..."}]}`.
+   - **JSON Mentah** (`&reply=json`): Untuk integrasi API / developer.
+3. Salin **URL Webhook Sinkronisasi** yang sudah berisi `token` unik milik Anda.
+4. Pilih metode integrasi yang Anda gunakan:
    - **Android Gratis (MacroDroid / Tasker)**:
      - Trigger: *Notification Received* dari aplikasi **WhatsApp**.
      - Action: *HTTP Request (`POST`)* ke URL Webhook Anda dengan body JSON:
@@ -98,13 +103,15 @@ Fitur **Sinkron WhatsApp** memungkinkan pencatatan dua arah antara WhatsApp kelu
          "provider": "android"
        }
        ```
+   - **AutoResponder for WA / WhatsAuto**:
+     - Tempel URL Webhook di pengaturan *Connect to Web Server / Webhook* dan pilih Mode Balasan **Format AutoResponder WA** (atau **Senyap** untuk WhatsAuto tanpa balasan).
    - **Fonnte / Wablas**:
      - Tempel URL Webhook di pengaturan *Webhook URL / Incoming Message Webhook* pada dashboard perangkat Anda.
    - **WhatsApp Business Cloud API (Meta)**:
      - Masukkan Callback URL pada panel **WhatsApp → Configuration** di Meta for Developers.
      - Atur environment variable `WHATSAPP_VERIFY_TOKEN` (dan opsional `WHATSAPP_APP_SECRET` untuk verifikasi signature HMAC) di server atau Vercel.
-4. Gunakan panel **Uji Coba Kirim Pesan Webhook Langsung** untuk memastikan pesan uji coba masuk ke **Kotak Masuk Sinkronisasi WhatsApp**.
-5. Anda dapat mengaktifkan **Auto-Sync (tiap 15 detik)** dan **Catat Otomatis Tanpa Konfirmasi** apabila ingin setiap pesan valid langsung masuk ke daftar transaksi (dan Google Sheets).
+5. Gunakan panel **Uji Coba Kirim Pesan Webhook Langsung** untuk memastikan pesan uji coba masuk ke **Kotak Masuk Sinkronisasi WhatsApp**.
+6. Anda dapat mengaktifkan **Auto-Sync (tiap 15 detik)** dan **Catat Otomatis Tanpa Konfirmasi** apabila ingin setiap pesan valid langsung masuk ke daftar transaksi (dan Google Sheets).
 
 #### B. Bagikan Langsung dari HP Android (PWA Share Target)
 Setelah menginstal KasKeluarga sebagai PWA di Chrome Android:

@@ -161,7 +161,14 @@ export interface GoogleSheetsConfig {
   lastSyncedAt?: string;
 }
 
-export type WhatsAppProviderPreset = 'android_macro' | 'fonnte' | 'wablas' | 'meta_cloud';
+export type WhatsAppProviderPreset =
+  | 'android_macro'
+  | 'fonnte'
+  | 'wablas'
+  | 'autoresponder'
+  | 'meta_cloud';
+
+export type WhatsAppWebhookReplyMode = 'text' | 'silent' | 'autoresponder' | 'json';
 
 export interface WhatsAppPhoneBindings {
   suami: string;
@@ -175,6 +182,7 @@ export interface WhatsAppSyncConfig {
   autoPolling: boolean;
   autoSaveValid: boolean;
   providerPreset: WhatsAppProviderPreset;
+  replyMode?: WhatsAppWebhookReplyMode;
   phoneBindings: WhatsAppPhoneBindings;
   lastSyncedAt?: string;
   processedFingerprints: string[];

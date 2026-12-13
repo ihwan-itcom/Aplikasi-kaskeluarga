@@ -1,10 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   acknowledgeWhatsAppInbox,
-  enqueueWhatsAppMessages,
-  extractIncomingWhatsAppMessages,
   isValidSyncToken,
   listWhatsAppInbox,
+  processIncomingWebhookPayload,
   timingSafeCompare,
   verifyMetaSignature,
 } from '../src/server/whatsappStore.ts';
@@ -63,6 +62,39 @@ function readRawBody(req: IncomingMessage, maxBytes = 102400): Promise<string> {
   });
 }
 
+function parseBodyPayload(
+  rawBody: string,
+  contentType: string,
+): Record<string, unknown> {
+  const trimmed = rawBody.trim();
+  if (!trimmed) return {};
+
+  const isFormUrlEncoded = contentType.toLowerCase().includes('application/x-www-form-urlencoded');
+  if (isFormUrlEncoded) {
+    const params = new URLSearchParams(trimmed);
+    const out: Record<string, unknown> = {};
+    params.forEach((value, key) => {
+      out[key] = value;
+    });
+    return out;
+  }
+
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    if (trimmed.includes('=') && !trimmed.startsWith('{') && !trimmed.startsWith('[')) {
+      const params = new URLSearchParams(trimmed);
+      const out: Record<string, unknown> = {};
+      params.forEach((value, key) => {
+        out[key] = value;
+      });
+      return out;
+    }
+    throw new Error('INVALID_JSON');
+  }
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const action = getQueryParam(req, 'action') || 'webhook';
 
@@ -100,10 +132,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           rawBody = JSON.stringify(bodyObj);
         } else {
           rawBody = await readRawBody(req);
-          bodyObj = rawBody ? (JSON.parse(rawBody) as Record<string, unknown>) : {};
+          bodyObj = parseBodyPayload(rawBody, getHeader(req, 'content-type'));
         }
       } catch {
-        res.status(400).json({ error: 'Format payload JSON tidak valid.' });
+        res.status(400).json({ error: 'Format payload webhook tidak valid.' });
         return;
       }
 
@@ -122,20 +154,35 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         extractBearerToken(getHeader(req, 'authorization'));
 
       if (!isValidSyncToken(syncToken)) {
+        const isAuto =
+          getQueryParam(req, 'reply') === 'autoresponder' ||
+          Boolean(bodyObj.query);
+        if (isAuto) {
+          res.status(200).json({
+            replies: [{ message: '⚠️ Token sinkronisasi WhatsApp tidak valid. Periksa token di Pengaturan KasKeluarga.' }],
+          });
+          return;
+        }
         res.status(401).json({
           error: 'Token sinkronisasi tidak valid. Sertakan ?token=<syncToken> atau Bearer token.',
         });
         return;
       }
 
-      const messages = extractIncomingWhatsAppMessages(bodyObj);
-      if (messages.length === 0) {
-        res.status(200).json({ ok: true, queued: 0 });
+      const replyParam = getQueryParam(req, 'reply') || undefined;
+      const result = processIncomingWebhookPayload(syncToken, bodyObj, replyParam);
+
+      if (result.contentType === 'none') {
+        res.status(result.statusCode);
+        res.end();
         return;
       }
-
-      const saved = enqueueWhatsAppMessages(syncToken, messages);
-      res.status(200).json({ ok: true, queued: saved.length, ids: saved.map((s) => s.id) });
+      if (result.contentType === 'text/plain') {
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.status(result.statusCode).send(String(result.body ?? ''));
+        return;
+      }
+      res.status(result.statusCode).json(result.body);
       return;
     }
 
@@ -163,7 +210,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           bodyObj = req.body as Record<string, unknown>;
         } else {
           const raw = await readRawBody(req);
-          bodyObj = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+          bodyObj = raw ? parseBodyPayload(raw, getHeader(req, 'content-type')) : {};
         }
       } catch {
         bodyObj = {};

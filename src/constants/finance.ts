@@ -45,6 +45,7 @@ export function createDefaultWhatsAppConfig(): WhatsAppSyncConfig {
     autoPolling: true,
     autoSaveValid: false,
     providerPreset: 'android_macro',
+    replyMode: 'text',
     phoneBindings: {
       suami: '',
       istri: '',

@@ -161,9 +161,16 @@ function loadInitialWhatsAppConfig(): WhatsAppSyncConfig {
       providerPreset:
         parsed.providerPreset === 'fonnte' ||
         parsed.providerPreset === 'wablas' ||
+        parsed.providerPreset === 'autoresponder' ||
         parsed.providerPreset === 'meta_cloud'
           ? parsed.providerPreset
           : 'android_macro',
+      replyMode:
+        parsed.replyMode === 'silent' ||
+        parsed.replyMode === 'autoresponder' ||
+        parsed.replyMode === 'json'
+          ? parsed.replyMode
+          : 'text',
       phoneBindings: {
         suami: parsed.phoneBindings?.suami ?? '',
         istri: parsed.phoneBindings?.istri ?? '',
