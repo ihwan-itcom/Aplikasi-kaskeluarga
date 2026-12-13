@@ -111,6 +111,8 @@ export interface FinanceBackupPayload {
   ewallets?: EWalletAccount[];
 }
 
+export type SettingsSection = 'account' | 'backup' | 'whatsapp';
+
 export type ActiveTab =
   | 'dashboard'
   | 'history'
@@ -119,8 +121,7 @@ export type ActiveTab =
   | 'analytics'
   | 'budgets'
   | 'family'
-  | 'account'
-  | 'backup';
+  | 'settings';
 
 export interface AppNotificationItem {
   id: string;
@@ -160,3 +161,30 @@ export interface GoogleSheetsConfig {
   lastSyncedAt?: string;
 }
 
+export type WhatsAppProviderPreset = 'android_macro' | 'fonnte' | 'wablas' | 'meta_cloud';
+
+export interface WhatsAppPhoneBindings {
+  suami: string;
+  istri: string;
+  anak: string;
+  reportTargetPhone: string;
+}
+
+export interface WhatsAppSyncConfig {
+  syncToken: string;
+  autoPolling: boolean;
+  autoSaveValid: boolean;
+  providerPreset: WhatsAppProviderPreset;
+  phoneBindings: WhatsAppPhoneBindings;
+  lastSyncedAt?: string;
+  processedFingerprints: string[];
+}
+
+export interface WhatsAppInboxItem {
+  id: string;
+  senderPhone: string;
+  senderName: string;
+  text: string;
+  receivedAt: string;
+  provider: string;
+}

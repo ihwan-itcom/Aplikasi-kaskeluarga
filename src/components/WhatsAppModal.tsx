@@ -1,5 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Check, Copy, MessageSquarePlus, Sparkles, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Check,
+  Copy,
+  FileUp,
+  MessageSquarePlus,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { CATEGORIES, PAYMENT_METHODS } from '../constants/finance';
 import type {
   CategoryId,
@@ -9,6 +16,7 @@ import type {
   Transaction,
   TransactionType,
   WalletScope,
+  WhatsAppPhoneBindings,
 } from '../types/finance';
 import {
   formatIDR,
@@ -19,8 +27,14 @@ import {
 interface WhatsAppModalProps {
   isOpen: boolean;
   members: FamilyMember[];
+  phoneBindings?: Partial<WhatsAppPhoneBindings>;
+  processedFingerprints?: string[];
+  initialText?: string;
   onClose: () => void;
-  onSaveDrafts: (items: Omit<Transaction, 'id' | 'createdAt'>[]) => void;
+  onSaveDrafts: (
+    items: Omit<Transaction, 'id' | 'createdAt'>[],
+    fingerprints: string[],
+  ) => void;
 }
 
 const SAMPLE_WA_CHAT = `[12/12/2026, 09:15] Istri: Belanja sayur dan lauk dapur 145rb QRIS
@@ -31,28 +45,46 @@ Gaji bonus lembur masuk 1.2jt transfer bank`;
 export function WhatsAppModal({
   isOpen,
   members,
+  phoneBindings,
+  processedFingerprints = [],
+  initialText = '',
   onClose,
   onSaveDrafts,
 }: WhatsAppModalProps) {
   const [rawText, setRawText] = useState('');
   const [drafts, setDrafts] = useState<ParsedWhatsAppDraft[]>([]);
   const [copiedHint, setCopiedHint] = useState(false);
+  const [skippedDuplicateCount, setSkippedDuplicateCount] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
+      setRawText(initialText);
+    } else {
       setRawText('');
       setDrafts([]);
       setCopiedHint(false);
+      setSkippedDuplicateCount(0);
     }
-  }, [isOpen]);
+  }, [isOpen, initialText]);
 
   useEffect(() => {
     if (!rawText.trim()) {
       setDrafts([]);
+      setSkippedDuplicateCount(0);
       return;
     }
-    setDrafts(parseWhatsAppMessages(rawText, members));
-  }, [rawText, members]);
+    const parsed = parseWhatsAppMessages(rawText, members, { phoneBindings });
+    const known = new Set(processedFingerprints);
+    let skipped = 0;
+    const mapped = parsed.map((d) => {
+      const alreadySynced = known.has(d.fingerprint);
+      if (alreadySynced) skipped += 1;
+      return alreadySynced ? { ...d, selected: false } : d;
+    });
+    setSkippedDuplicateCount(skipped);
+    setDrafts(mapped);
+  }, [rawText, members, phoneBindings, processedFingerprints]);
 
   if (!isOpen) return null;
 
@@ -63,7 +95,8 @@ export function WhatsAppModal({
   };
 
   const handleCopyTemplate = async () => {
-    const template = 'Format cepat: [Anggota] [Keterangan] [Nominal] [Metode]\nContoh: Istri belanja dapur 120rb QRIS';
+    const template =
+      'Format cepat: [Anggota] [Keterangan] [Nominal] [Metode]\nContoh: Istri belanja dapur 120rb QRIS';
     try {
       await navigator.clipboard.writeText(template);
       setCopiedHint(true);
@@ -73,22 +106,33 @@ export function WhatsAppModal({
     }
   };
 
+  const handleImportTxt = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const content = await file.text();
+      setRawText(content);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   const handleSave = () => {
-    const chosen = drafts
-      .filter((d) => d.selected && d.amount > 0)
-      .map((d) => ({
-        type: d.type,
-        amount: d.amount,
-        date: d.date,
-        category: d.category,
-        paymentMethod: d.paymentMethod,
-        memberId: d.memberId,
-        scope: d.scope,
-        note: d.note,
-        source: 'whatsapp' as const,
-      }));
-    if (chosen.length === 0) return;
-    onSaveDrafts(chosen);
+    const chosenDrafts = drafts.filter((d) => d.selected && d.amount > 0);
+    if (chosenDrafts.length === 0) return;
+    const chosen = chosenDrafts.map((d) => ({
+      type: d.type,
+      amount: d.amount,
+      date: d.date,
+      category: d.category,
+      paymentMethod: d.paymentMethod,
+      memberId: d.memberId,
+      scope: d.scope,
+      note: d.note,
+      source: 'whatsapp' as const,
+    }));
+    const fingerprints = chosenDrafts.map((d) => d.fingerprint);
+    onSaveDrafts(chosen, fingerprints);
     onClose();
   };
 
@@ -112,11 +156,14 @@ export function WhatsAppModal({
               <MessageSquarePlus className="w-4 h-4" />
             </div>
             <div>
-              <h2 id="wa-modal-title" className="text-base font-bold text-slate-900 dark:text-slate-100">
+              <h2
+                id="wa-modal-title"
+                className="text-base font-bold text-slate-900 dark:text-slate-100"
+              >
                 Input Transaksi dari WhatsApp
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Tempel pesan chat WhatsApp keluarga untuk otomatis diubah menjadi catatan kas
+                Tempel pesan atau unggah file Ekspor Chat WhatsApp (.txt) untuk dicatat otomatis
               </p>
             </div>
           </div>
@@ -139,9 +186,24 @@ export function WhatsAppModal({
                 htmlFor="wa-textarea"
                 className="text-xs font-semibold text-slate-700 dark:text-slate-300"
               >
-                Tempel pesan WhatsApp (bisa lebih dari 1 baris)
+                Tempel pesan WhatsApp atau unggah file `.txt`
               </label>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".txt,text/plain"
+                  onChange={handleImportTxt}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                >
+                  <FileUp className="w-3.5 h-3.5" />
+                  Unggah Chat (.txt)
+                </button>
                 <button
                   type="button"
                   onClick={() => setRawText(SAMPLE_WA_CHAT)}
@@ -155,7 +217,11 @@ export function WhatsAppModal({
                   onClick={handleCopyTemplate}
                   className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                 >
-                  {copiedHint ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedHint ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
                   {copiedHint ? 'Disalin' : 'Salin Format'}
                 </button>
               </div>
@@ -170,6 +236,12 @@ export function WhatsAppModal({
               className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-teal-600"
             />
           </div>
+
+          {skippedDuplicateCount > 0 && (
+            <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-xs text-sky-800 dark:text-sky-200">
+              {skippedDuplicateCount} pesan yang sudah pernah disinkronkan otomatis tidak dicentang untuk mencegah duplikasi.
+            </div>
+          )}
 
           {/* Parsed Drafts */}
           {rawText.trim() && (
@@ -334,7 +406,7 @@ export function WhatsAppModal({
             type="button"
             disabled={selectedCount === 0}
             onClick={handleSave}
-            className="min-h-[44px] px-5 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-45 disabled:pointer-events-none rounded-xl transition-colors"
+            className="min-h-[44px] px-5 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 disabled:pointer-events-none rounded-xl transition-colors"
           >
             Simpan {selectedCount > 0 ? `${selectedCount} Transaksi` : 'Transaksi'}
           </button>

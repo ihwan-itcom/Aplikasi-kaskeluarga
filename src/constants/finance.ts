@@ -9,6 +9,7 @@ import type {
   PaymentMethod,
   Transaction,
   UserAccount,
+  WhatsAppSyncConfig,
 } from '../types/finance';
 
 export const STORAGE_KEYS = {
@@ -22,8 +23,37 @@ export const STORAGE_KEYS = {
   READ_NOTIFICATIONS: 'kaskeluarga_read_notif_v1',
   THEME: 'kaskeluarga_theme_v1',
   GOOGLE_SHEETS_CONFIG: 'kaskeluarga_google_sheets_v1',
+  WHATSAPP_SYNC_CONFIG: 'kaskeluarga_wa_sync_v1',
   INITIALIZED: 'kaskeluarga_initialized_v1',
 } as const;
+
+export function generateWhatsAppSyncToken(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(18);
+    crypto.getRandomValues(bytes);
+    return (
+      'kkwa_' +
+      Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+    );
+  }
+  return `kkwa_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 14)}`;
+}
+
+export function createDefaultWhatsAppConfig(): WhatsAppSyncConfig {
+  return {
+    syncToken: generateWhatsAppSyncToken(),
+    autoPolling: true,
+    autoSaveValid: false,
+    providerPreset: 'android_macro',
+    phoneBindings: {
+      suami: '',
+      istri: '',
+      anak: '',
+      reportTargetPhone: '',
+    },
+    processedFingerprints: [],
+  };
+}
 
 export const DEFAULT_USER_ACCOUNTS: UserAccount[] = [
   {

@@ -6,6 +6,7 @@ import {
   BellRing,
   CalendarClock,
   CheckCircle2,
+  MessageCircle,
   MessageSquarePlus,
   Pencil,
   PieChart,
@@ -25,6 +26,7 @@ import type {
   EWalletAccount,
   FamilyMember,
   MemberId,
+  SettingsSection,
   Transaction,
   WalletScope,
 } from '../types/finance';
@@ -54,7 +56,7 @@ interface DashboardViewProps {
   onOpenWhatsApp: () => void;
   onEditTransaction: (tx: Transaction) => void;
   onOpenHistoryWithCategory: (categoryId: CategoryId) => void;
-  onNavigateTab: (tab: ActiveTab) => void;
+  onNavigateTab: (tab: ActiveTab, section?: SettingsSection) => void;
 }
 
 export function DashboardView({
@@ -514,6 +516,14 @@ export function DashboardView({
               className="px-2.5 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-xs font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors whitespace-nowrap"
             >
               Semua riwayat
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('settings', 'whatsapp')}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-2 text-xs font-semibold text-green-800 dark:text-green-200 bg-green-50 dark:bg-green-950/60 border border-green-200 dark:border-green-800 hover:bg-green-100 dark:hover:bg-green-900/60 rounded-xl transition-colors whitespace-nowrap"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />
+              Sinkron WA
             </button>
             <button
               type="button"

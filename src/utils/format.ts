@@ -17,6 +17,7 @@ import type {
   Transaction,
   TransactionType,
   WalletScope,
+  WhatsAppPhoneBindings,
 } from '../types/finance';
 
 const idrFormatter = new Intl.NumberFormat('id-ID', {
@@ -576,9 +577,10 @@ export function triggerFileDownload(content: string, filename: string, mimeType:
   URL.revokeObjectURL(url);
 }
 
-// WhatsApp smart chat parser
+// WhatsApp smart chat parser & sync helpers
 export interface ParsedWhatsAppDraft {
   id: string;
+  fingerprint: string;
   selected: boolean;
   rawLine: string;
   type: TransactionType;
@@ -589,6 +591,36 @@ export interface ParsedWhatsAppDraft {
   memberId: MemberId;
   scope: WalletScope;
   note: string;
+}
+
+export interface ParseWhatsAppOptions {
+  phoneBindings?: Partial<WhatsAppPhoneBindings>;
+  senderPhone?: string;
+  senderName?: string;
+  defaultDate?: string;
+}
+
+export function normalizeIndonesianPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  if (digits.startsWith('8')) return `62${digits}`;
+  return digits;
+}
+
+export function computeWhatsAppFingerprint(
+  date: string,
+  amount: number,
+  rawLine: string,
+): string {
+  const clean = rawLine.trim().toLowerCase().replace(/\s+/g, ' ');
+  let hash = 2166136261;
+  const input = `${date}|${amount}|${clean}`;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `wa_${(hash >>> 0).toString(36)}`;
 }
 
 function parseIndonesianAmountFromText(text: string): { amount: number; matchedToken: string } {
@@ -683,9 +715,33 @@ function detectCategoryFromText(lower: string, type: TransactionType): CategoryI
   return 'lainnya_keluar';
 }
 
+function matchMemberByPhone(
+  phoneRaw: string | undefined,
+  bindings?: Partial<WhatsAppPhoneBindings>,
+): MemberId | null {
+  if (!phoneRaw || !bindings) return null;
+  const target = normalizeIndonesianPhone(phoneRaw);
+  if (!target || target.length < 7) return null;
+
+  const check = (bound: string | undefined) => {
+    if (!bound) return false;
+    const parts = bound
+      .split(/[,;\s]+/)
+      .map(normalizeIndonesianPhone)
+      .filter((p) => p.length >= 7);
+    return parts.some((p) => p === target || target.endsWith(p.slice(-9)));
+  };
+
+  if (check(bindings.istri)) return 'istri';
+  if (check(bindings.anak)) return 'anak';
+  if (check(bindings.suami)) return 'suami';
+  return null;
+}
+
 export function parseWhatsAppMessages(
   rawText: string,
   members: FamilyMember[] = DEFAULT_FAMILY_MEMBERS,
+  options?: ParseWhatsAppOptions,
 ): ParsedWhatsAppDraft[] {
   const lines = rawText
     .split(/\r?\n/)
@@ -695,13 +751,26 @@ export function parseWhatsAppMessages(
   const drafts: ParsedWhatsAppDraft[] = [];
 
   for (const line of lines) {
-    let working = line;
-    let detectedDate = getTodayDateString();
-    let senderHint = '';
+    // Skip WhatsApp system metadata lines
+    if (
+      /terenkripsi secara end-to-end|end-to-end encrypted|<media omitted>|<media tidak disertakan>|pesan ini telah dihapus|this message was deleted/i.test(
+        line,
+      )
+    ) {
+      continue;
+    }
 
-    // Parse WA timestamp prefix: [12/12/2026, 10:15] Istri: ... or 12/12/26 10.15 - Suami: ...
+    let working = line;
+    let detectedDate = options?.defaultDate || getTodayDateString();
+    let senderHint = options?.senderName || '';
+    const senderPhoneHint = options?.senderPhone || '';
+
+    // Parse WA timestamp prefix:
+    // [12/12/2026, 10:15] Istri: ...
+    // 12/12/26, 09.15 - Suami: ...
+    // 12/12/26, 9:15 AM - +62 812-3456: ...
     const bracketPrefix = working.match(
-      /^\[?(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4}),?\s*\d{1,2}[:.]\d{2}(?:[:.]\d{2})?\]?\s*(?:-\s*)?([^:]{1,30}):\s*(.+)$/,
+      /^\[?(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4}),?\s*\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:\s*(?:AM|PM))?\]?\s*(?:-\s*)?([^:]{1,50}):\s*(.+)$/i,
     );
     if (bracketPrefix) {
       const dd = Number(bracketPrefix[1]);
@@ -738,17 +807,23 @@ export function parseWhatsAppMessages(
     else if (/\b(gopay|ovo|dana|shopeepay|linkaja|ewallet|e-wallet)\b/.test(lower)) paymentMethod = 'E-Wallet';
     else if (/\b(kartu|debit|kredit|cc)\b/.test(lower)) paymentMethod = 'Kartu Debit/Kredit';
 
-    // Detect member from custom names or role keywords
-    let memberId: MemberId = 'suami';
-    const customMatch = members.find((m) => lower.includes(m.name.toLowerCase()));
-    if (customMatch) {
-      memberId = customMatch.id;
-    } else if (/\b(istri|ibu|mama|bunda)\b/.test(lower)) {
-      memberId = 'istri';
-    } else if (/\b(anak|adik|kakak|sekolah|spp)\b/.test(lower)) {
-      memberId = 'anak';
-    } else if (/\b(suami|ayah|papa|bapak)\b/.test(lower)) {
-      memberId = 'suami';
+    // Detect member from phone bindings, custom member names, or role keywords
+    const phoneMatchedMember =
+      matchMemberByPhone(senderPhoneHint, options?.phoneBindings) ||
+      matchMemberByPhone(senderHint, options?.phoneBindings);
+
+    let memberId: MemberId = phoneMatchedMember ?? 'suami';
+    if (!phoneMatchedMember) {
+      const customMatch = members.find((m) => lower.includes(m.name.toLowerCase()));
+      if (customMatch) {
+        memberId = customMatch.id;
+      } else if (/\b(istri|ibu|mama|bunda)\b/.test(lower)) {
+        memberId = 'istri';
+      } else if (/\b(anak|adik|kakak|sekolah|spp)\b/.test(lower)) {
+        memberId = 'anak';
+      } else if (/\b(suami|ayah|papa|bapak)\b/.test(lower)) {
+        memberId = 'suami';
+      }
     }
 
     const scope: WalletScope = /\b(pribadi|sendiri|personal)\b/.test(lower) ? 'pribadi' : 'bersama';
@@ -767,8 +842,11 @@ export function parseWhatsAppMessages(
       cleanNote = CATEGORY_MAP[category]?.label ?? 'Catatan WhatsApp';
     }
 
+    const fingerprint = computeWhatsAppFingerprint(detectedDate, amount, line);
+
     drafts.push({
       id: generateId(),
+      fingerprint,
       selected: true,
       rawLine: line,
       type,
@@ -784,3 +862,87 @@ export function parseWhatsAppMessages(
 
   return drafts;
 }
+
+export function buildWhatsAppMonthlyReport(
+  monthKey: string,
+  transactions: Transaction[],
+  budgets: BudgetMap,
+): string {
+  const monthTx = transactions.filter((t) => getMonthKey(t.date) === monthKey);
+  const income = monthTx
+    .filter((t) => t.type === 'income')
+    .reduce((sum, t) => sum + t.amount, 0);
+  const expense = monthTx
+    .filter((t) => t.type === 'expense')
+    .reduce((sum, t) => sum + t.amount, 0);
+  const totalBudget = Object.values(budgets).reduce((sum, v) => sum + (v ?? 0), 0);
+
+  const byCat = monthTx
+    .filter((t) => t.type === 'expense')
+    .reduce<Partial<Record<CategoryId, number>>>((acc, t) => {
+      acc[t.category] = (acc[t.category] ?? 0) + t.amount;
+      return acc;
+    }, {});
+
+  const topCategories = Object.entries(byCat)
+    .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
+    .slice(0, 4)
+    .map(
+      ([catId, amt]) =>
+        `• ${CATEGORY_MAP[catId as CategoryId]?.label ?? catId}: ${formatIDR(amt ?? 0)}`,
+    );
+
+  const lines = [
+    `*Laporan KasKeluarga — ${formatMonthLabelID(monthKey)}*`,
+    `Pemasukan: ${formatIDR(income)}`,
+    `Pengeluaran: ${formatIDR(expense)}`,
+    `Selisih Kas: ${formatIDR(income - expense)}`,
+    totalBudget > 0 ? `Sisa Anggaran: ${formatIDR(totalBudget - expense)}` : null,
+    topCategories.length > 0 ? `\n*Pengeluaran Terbesar:*\n${topCategories.join('\n')}` : null,
+    `\nDikirim dari KasKeluarga`,
+  ].filter(Boolean);
+
+  return lines.join('\n');
+}
+
+export function buildWhatsAppBillsReport(
+  monthKey: string,
+  bills: BillReminder[],
+): string {
+  const unpaid = bills.filter((b) => !isBillPaidForMonth(b, monthKey));
+  if (unpaid.length === 0) {
+    return `*Pengingat Tagihan KasKeluarga — ${formatMonthLabelID(monthKey)}*\nSemua tagihan bulan ini sudah lunas.`;
+  }
+
+  const totalUnpaid = unpaid.reduce((sum, b) => sum + b.amount, 0);
+  const items = unpaid.map((b) => {
+    const due = getBillEffectiveDueDate(b, monthKey);
+    const diff = daysDiffFromToday(due);
+    const status =
+      diff < 0
+        ? `Terlambat ${Math.abs(diff)} hr`
+        : diff === 0
+          ? 'Jatuh tempo HARI INI'
+          : `${diff} hr lagi`;
+    return `• ${b.title}: ${formatIDR(b.amount)} (${formatDateID(due)} — ${status})`;
+  });
+
+  return [
+    `*Pengingat Tagihan KasKeluarga — ${formatMonthLabelID(monthKey)}*`,
+    ...items,
+    `\nTotal Belum Lunas: *${formatIDR(totalUnpaid)}*`,
+  ].join('\n');
+}
+
+export function buildWhatsAppEWalletReport(ewallets: EWalletAccount[]): string {
+  const total = ewallets.reduce((sum, w) => sum + w.balance, 0);
+  const items = ewallets.map(
+    (w) => `• ${w.label} (${w.provider}): ${formatIDR(w.balance)}`,
+  );
+  return [
+    `*Saldo E-Wallet KasKeluarga*`,
+    ...(items.length > 0 ? items : ['Belum ada akun E-Wallet terdaftar.']),
+    `\nTotal Saldo E-Wallet: *${formatIDR(total)}*`,
+  ].join('\n');
+}
+

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   Bell,
@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Database,
   Download,
   LayoutDashboard,
   LayoutGrid,
@@ -16,15 +15,13 @@ import {
   Moon,
   PiggyBank,
   Plus,
-  ShieldCheck,
+  Settings,
   Smartphone,
   Sun,
   Users,
   X,
 } from 'lucide-react';
-import { AccountLoginView } from './components/AccountLoginView';
 import { AnalyticsView } from './components/AnalyticsView';
-import { BackupView } from './components/BackupView';
 import { BillsView } from './components/BillsView';
 import { BudgetsView } from './components/BudgetsView';
 import { DashboardView } from './components/DashboardView';
@@ -32,11 +29,13 @@ import { EWalletsView } from './components/EWalletsView';
 import { FamilyView } from './components/FamilyView';
 import { LoginScreen } from './components/LoginScreen';
 import { NotificationCenter } from './components/NotificationCenter';
+import { SettingsView } from './components/SettingsView';
 import { TransactionModal } from './components/TransactionModal';
 import { TransactionsView } from './components/TransactionsView';
 import { WhatsAppModal } from './components/WhatsAppModal';
 import {
   CATEGORIES,
+  createDefaultWhatsAppConfig,
   createSeedBills,
   createSeedEWallets,
   createSeedTransactions,
@@ -44,6 +43,7 @@ import {
   DEFAULT_FAMILY_MEMBERS,
   DEFAULT_USER_ACCOUNTS,
   EXPENSE_CATEGORIES,
+  generateWhatsAppSyncToken,
   STORAGE_KEYS,
 } from './constants/finance';
 import type { User } from 'firebase/auth';
@@ -58,6 +58,10 @@ import {
   appendTransactionsToSpreadsheet,
   GoogleWorkspaceError,
 } from './services/googleWorkspace';
+import {
+  acknowledgeWhatsAppInbox,
+  fetchWhatsAppInbox,
+} from './services/whatsappSync';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import type {
   AccountId,
@@ -70,11 +74,14 @@ import type {
   FamilyMember,
   GoogleSheetsConfig,
   MemberId,
+  SettingsSection,
   ThemeMode,
   ToastNotice,
   Transaction,
   UserAccount,
   WalletScope,
+  WhatsAppInboxItem,
+  WhatsAppSyncConfig,
 } from './types/finance';
 import {
   daysDiffFromToday,
@@ -87,6 +94,7 @@ import {
   getMonthKey,
   getTodayDateString,
   isBillPaidForMonth,
+  parseWhatsAppMessages,
   shiftMonthKey,
 } from './utils/format';
 
@@ -133,6 +141,43 @@ function loadInitialSheetsConfig(): GoogleSheetsConfig | null {
     // Ignore
   }
   return null;
+}
+
+function loadInitialWhatsAppConfig(): WhatsAppSyncConfig {
+  const fallback = createDefaultWhatsAppConfig();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.WHATSAPP_SYNC_CONFIG);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<WhatsAppSyncConfig>;
+    if (!parsed || typeof parsed !== 'object') return fallback;
+    const syncToken =
+      typeof parsed.syncToken === 'string' && parsed.syncToken.trim().length >= 16
+        ? parsed.syncToken.trim()
+        : generateWhatsAppSyncToken();
+    return {
+      syncToken,
+      autoPolling: parsed.autoPolling !== undefined ? Boolean(parsed.autoPolling) : true,
+      autoSaveValid: Boolean(parsed.autoSaveValid),
+      providerPreset:
+        parsed.providerPreset === 'fonnte' ||
+        parsed.providerPreset === 'wablas' ||
+        parsed.providerPreset === 'meta_cloud'
+          ? parsed.providerPreset
+          : 'android_macro',
+      phoneBindings: {
+        suami: parsed.phoneBindings?.suami ?? '',
+        istri: parsed.phoneBindings?.istri ?? '',
+        anak: parsed.phoneBindings?.anak ?? '',
+        reportTargetPhone: parsed.phoneBindings?.reportTargetPhone ?? '',
+      },
+      lastSyncedAt: parsed.lastSyncedAt,
+      processedFingerprints: Array.isArray(parsed.processedFingerprints)
+        ? parsed.processedFingerprints.filter((x): x is string => typeof x === 'string').slice(0, 500)
+        : [],
+    };
+  } catch {
+    return fallback;
+  }
 }
 
 function loadInitialState(): {
@@ -248,8 +293,7 @@ const NAV_ITEMS: { id: ActiveTab; label: string }[] = [
   { id: 'analytics', label: 'Grafik Analitik' },
   { id: 'budgets', label: 'Anggaran Bulanan' },
   { id: 'family', label: 'Keluarga & Bersama' },
-  { id: 'account', label: 'Akun Login & Android' },
-  { id: 'backup', label: 'Data & Cadangan' },
+  { id: 'settings', label: 'Pengaturan' },
 ];
 
 const NAV_FEATURE_STYLES: Record<
@@ -327,7 +371,7 @@ const NAV_FEATURE_STYLES: Record<
     bottomIcon: 'text-rose-600 dark:text-rose-400',
     bottomActiveText: 'text-rose-700 dark:text-rose-300 font-semibold',
   },
-  account: {
+  settings: {
     iconBox: 'bg-cyan-50 dark:bg-cyan-950/70 text-cyan-600 dark:text-cyan-400',
     activeIconBox: 'bg-cyan-600 text-white',
     activeRow: 'bg-cyan-50/90 dark:bg-cyan-950/70 text-cyan-900 dark:text-cyan-200 font-semibold',
@@ -335,15 +379,6 @@ const NAV_FEATURE_STYLES: Record<
     activeTileCard: 'border-cyan-600 bg-cyan-50 dark:bg-cyan-950/70 text-cyan-900 dark:text-cyan-200',
     bottomIcon: 'text-cyan-600 dark:text-cyan-400',
     bottomActiveText: 'text-cyan-700 dark:text-cyan-300 font-semibold',
-  },
-  backup: {
-    iconBox: 'bg-orange-50 dark:bg-orange-950/70 text-orange-600 dark:text-orange-400',
-    activeIconBox: 'bg-orange-600 text-white',
-    activeRow: 'bg-orange-50/90 dark:bg-orange-950/70 text-orange-900 dark:text-orange-200 font-semibold',
-    tileCard: 'border-orange-200/70 dark:border-orange-900/60 bg-orange-50/40 dark:bg-orange-950/25',
-    activeTileCard: 'border-orange-600 bg-orange-50 dark:bg-orange-950/70 text-orange-900 dark:text-orange-200',
-    bottomIcon: 'text-orange-600 dark:text-orange-400',
-    bottomActiveText: 'text-orange-700 dark:text-orange-300 font-semibold',
   },
 };
 
@@ -376,13 +411,9 @@ const VIEW_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
     title: 'Profil Keluarga & Bersama',
     subtitle: 'Kelola profil Suami, Istri, Anak serta pembagian kas bersama dan pribadi.',
   },
-  account: {
-    title: 'Login 2 Akun & Aplikasi Android',
-    subtitle: 'Kelola akun masuk Suami/Istri, kunci PIN, dan pasang aplikasi Android PWA/APK.',
-  },
-  backup: {
-    title: 'Data & Cadangan Cloud',
-    subtitle: 'Backup cloud Google Drive, laporan otomatis Google Sheets, serta ekspor/impor CSV & JSON.',
+  settings: {
+    title: 'Pengaturan',
+    subtitle: 'Kelola Akun Login & Android, Data & Cadangan Cloud, serta Sinkronisasi WhatsApp.',
   },
 };
 
@@ -409,6 +440,7 @@ export default function App() {
   const [theme, setTheme] = useState<ThemeMode>(loadInitialTheme);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>('account');
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey);
   const [workspaceMember, setWorkspaceMember] = useState<MemberId | 'all'>('all');
   const [workspaceScope, setWorkspaceScope] = useState<WalletScope | 'all'>('all');
@@ -422,6 +454,7 @@ export default function App() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [prefillEWallet, setPrefillEWallet] = useState<EWalletAccount | null>(null);
   const [isWhatsAppOpen, setIsWhatsAppOpen] = useState(false);
+  const [waModalInitialText, setWaModalInitialText] = useState('');
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -435,6 +468,10 @@ export default function App() {
   const [sheetsConfig, setSheetsConfig] = useState<GoogleSheetsConfig | null>(
     loadInitialSheetsConfig,
   );
+  const [waConfig, setWaConfig] = useState<WhatsAppSyncConfig>(loadInitialWhatsAppConfig);
+  const [waInboxItems, setWaInboxItems] = useState<WhatsAppInboxItem[]>([]);
+  const [isSyncingWa, setIsSyncingWa] = useState(false);
+  const waSyncInFlightRef = useRef(false);
 
   const [browserPermission, setBrowserPermission] = useState<
     NotificationPermission | 'unsupported'
@@ -542,14 +579,37 @@ export default function App() {
   }, [sheetsConfig]);
 
   useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.WHATSAPP_SYNC_CONFIG, JSON.stringify(waConfig));
+    } catch {
+      // Ignore
+    }
+  }, [waConfig]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const sharedText =
+      params.get('wa_text') || params.get('text') || params.get('wa') || '';
+    const sharedTitle = params.get('wa_title') || params.get('title') || '';
+    const combined = [sharedTitle, sharedText].filter(Boolean).join(': ').trim();
+    if (combined) {
+      setWaModalInitialText(combined);
+      setIsWhatsAppOpen(true);
+      const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+      window.history.replaceState({}, '', cleanUrl);
+    }
+  }, []);
+
+  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 3500);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const notify = (tone: ToastNotice['tone'], message: string) => {
+  const notify = useCallback((tone: ToastNotice['tone'], message: string) => {
     setToast({ id: generateId(), tone, message });
-  };
+  }, []);
 
   const handleGoogleSignIn = async () => {
     setIsGoogleSigningIn(true);
@@ -576,7 +636,7 @@ export default function App() {
     notify('info', 'Koneksi akun Google diputus.');
   };
 
-  const autoLogTransactionsToSheets = (newItems: Transaction[]) => {
+  const autoLogTransactionsToSheets = useCallback((newItems: Transaction[]) => {
     if (
       !sheetsConfig?.autoLogTransactions ||
       !sheetsConfig.spreadsheetId ||
@@ -619,7 +679,133 @@ export default function App() {
         }
         notify('error', 'Transaksi tersimpan lokal, namun gagal mencatat ke Google Sheets.');
       });
-  };
+  }, [sheetsConfig, members, ewallets, notify]);
+
+  const syncWhatsAppInbox = useCallback(
+    async (silent = false) => {
+      if (waSyncInFlightRef.current || !waConfig.syncToken) return;
+      waSyncInFlightRef.current = true;
+      setIsSyncingWa(true);
+      try {
+        const items = await fetchWhatsAppInbox(waConfig.syncToken);
+        const nowIso = new Date().toISOString();
+
+        if (items.length === 0) {
+          setWaInboxItems([]);
+          setWaConfig((prev) => ({ ...prev, lastSyncedAt: nowIso }));
+          if (!silent) {
+            notify('info', 'Sinkronisasi selesai. Tidak ada pesan WhatsApp baru.');
+          }
+          return;
+        }
+
+        if (waConfig.autoSaveValid) {
+          const knownFingerprints = new Set(waConfig.processedFingerprints);
+          const createdTxList: Transaction[] = [];
+          const newFingerprints: string[] = [];
+          const ackIds: string[] = [];
+          const remainingQueue: WhatsAppInboxItem[] = [];
+
+          for (const item of items) {
+            const drafts = parseWhatsAppMessages(item.text, members, {
+              phoneBindings: waConfig.phoneBindings,
+              senderPhone: item.senderPhone,
+              senderName: item.senderName,
+              defaultDate: item.receivedAt.slice(0, 10),
+            });
+
+            if (drafts.length === 0) {
+              remainingQueue.push(item);
+              continue;
+            }
+
+            let savedAnyFromItem = false;
+            for (const draft of drafts) {
+              if (knownFingerprints.has(draft.fingerprint)) continue;
+              knownFingerprints.add(draft.fingerprint);
+              newFingerprints.push(draft.fingerprint);
+              createdTxList.push({
+                id: generateId(),
+                type: draft.type,
+                amount: draft.amount,
+                date: draft.date,
+                category: draft.category,
+                paymentMethod: draft.paymentMethod,
+                memberId: draft.memberId,
+                scope: draft.scope,
+                note: draft.note,
+                source: 'whatsapp',
+                createdAt: nowIso,
+              });
+              savedAnyFromItem = true;
+            }
+            if (savedAnyFromItem || drafts.every((d) => knownFingerprints.has(d.fingerprint))) {
+              ackIds.push(item.id);
+            }
+          }
+
+          if (ackIds.length > 0) {
+            await acknowledgeWhatsAppInbox(waConfig.syncToken, ackIds).catch(() => 0);
+          }
+
+          setWaInboxItems(remainingQueue);
+          setWaConfig((prev) => ({
+            ...prev,
+            lastSyncedAt: nowIso,
+            processedFingerprints: [
+              ...newFingerprints,
+              ...prev.processedFingerprints,
+            ].slice(0, 500),
+          }));
+
+          if (createdTxList.length > 0) {
+            setTransactions((prev) => [...createdTxList, ...prev]);
+            autoLogTransactionsToSheets(createdTxList);
+            notify(
+              'success',
+              `${createdTxList.length} transaksi WhatsApp otomatis disinkronkan.`,
+            );
+          } else if (!silent) {
+            notify('info', 'Sinkronisasi WhatsApp selesai.');
+          }
+        } else {
+          setWaInboxItems(items);
+          setWaConfig((prev) => ({ ...prev, lastSyncedAt: nowIso }));
+          if (!silent) {
+            notify(
+              'success',
+              `${items.length} pesan WhatsApp siap dikonfirmasi di menu Sinkron WhatsApp.`,
+            );
+          }
+        }
+      } catch {
+        if (!silent) {
+          notify('error', 'Gagal menyinkronkan dengan server webhook WhatsApp.');
+        }
+      } finally {
+        waSyncInFlightRef.current = false;
+        setIsSyncingWa(false);
+      }
+    },
+    [
+      waConfig.syncToken,
+      waConfig.autoSaveValid,
+      waConfig.processedFingerprints,
+      waConfig.phoneBindings,
+      members,
+      autoLogTransactionsToSheets,
+      notify,
+    ],
+  );
+
+  useEffect(() => {
+    if (isLocked || !waConfig.autoPolling) return;
+    void syncWhatsAppInbox(true);
+    const interval = window.setInterval(() => {
+      void syncWhatsAppInbox(true);
+    }, 15000);
+    return () => window.clearInterval(interval);
+  }, [isLocked, waConfig.autoPolling, syncWhatsAppInbox]);
 
   const currentMonthKey = getCurrentMonthKey();
   const notifications = useMemo<AppNotificationItem[]>(() => {
@@ -780,7 +966,10 @@ export default function App() {
     }
   };
 
-  const handleSaveWhatsAppDrafts = (items: Omit<Transaction, 'id' | 'createdAt'>[]) => {
+  const handleSaveWhatsAppDrafts = (
+    items: Omit<Transaction, 'id' | 'createdAt'>[],
+    fingerprints: string[] = [],
+  ) => {
     const createdItems: Transaction[] = items.map((item) => ({
       ...item,
       id: generateId(),
@@ -790,8 +979,48 @@ export default function App() {
     if (createdItems[0]) {
       setSelectedMonth(getMonthKey(createdItems[0].date));
     }
+    if (fingerprints.length > 0) {
+      setWaConfig((prev) => ({
+        ...prev,
+        lastSyncedAt: new Date().toISOString(),
+        processedFingerprints: Array.from(
+          new Set([...fingerprints, ...prev.processedFingerprints]),
+        ).slice(0, 500),
+      }));
+    }
     notify('success', `${createdItems.length} transaksi dari WhatsApp berhasil disimpan.`);
     autoLogTransactionsToSheets(createdItems);
+  };
+
+  const handleSaveWhatsAppInboxItem = async (
+    inboxId: string,
+    txPayload: Omit<Transaction, 'id' | 'createdAt'>,
+    fingerprint: string,
+  ) => {
+    const created: Transaction = {
+      ...txPayload,
+      id: generateId(),
+      createdAt: new Date().toISOString(),
+    };
+    setTransactions((prev) => [created, ...prev]);
+    setSelectedMonth(getMonthKey(created.date));
+    setWaInboxItems((prev) => prev.filter((item) => item.id !== inboxId));
+    setWaConfig((prev) => ({
+      ...prev,
+      lastSyncedAt: new Date().toISOString(),
+      processedFingerprints: Array.from(
+        new Set([fingerprint, ...prev.processedFingerprints]),
+      ).slice(0, 500),
+    }));
+    await acknowledgeWhatsAppInbox(waConfig.syncToken, [inboxId]).catch(() => 0);
+    autoLogTransactionsToSheets([created]);
+    notify('success', 'Transaksi dari Kotak Masuk WhatsApp berhasil dicatat.');
+  };
+
+  const handleDismissWhatsAppInboxItem = async (inboxId: string) => {
+    setWaInboxItems((prev) => prev.filter((item) => item.id !== inboxId));
+    await acknowledgeWhatsAppInbox(waConfig.syncToken, [inboxId]).catch(() => 0);
+    notify('info', 'Pesan dihapus dari kotak masuk sinkronisasi.');
   };
 
   const handleDeleteTransaction = (id: string) => {
@@ -1072,12 +1301,15 @@ export default function App() {
     setActiveTab('history');
   };
 
-  const handleSelectNav = (tab: ActiveTab) => {
+  const handleSelectNav = (tab: ActiveTab, section?: SettingsSection) => {
     if (tab === 'history') {
       setHistoryInitialCategory(workspaceCategory);
       setHistoryInitialMember(workspaceMember);
       setHistoryInitialScope(workspaceScope);
       setHistoryFilterNonce((n) => n + 1);
+    }
+    if (tab === 'settings' && section) {
+      setSettingsSection(section);
     }
     setActiveTab(tab);
     setIsMobileMoreOpen(false);
@@ -1129,10 +1361,8 @@ export default function App() {
         return <PiggyBank className={cls} />;
       case 'family':
         return <Users className={cls} />;
-      case 'account':
-        return <ShieldCheck className={cls} />;
-      case 'backup':
-        return <Database className={cls} />;
+      case 'settings':
+        return <Settings className={cls} />;
     }
   };
 
@@ -1186,7 +1416,7 @@ export default function App() {
         <div className="px-4 pt-3 pb-2 border-b border-slate-100 dark:border-slate-800">
           <button
             type="button"
-            onClick={() => handleSelectNav('account')}
+            onClick={() => handleSelectNav('settings', 'account')}
             className="w-full flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left"
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -1231,6 +1461,11 @@ export default function App() {
                 {item.id === 'bills' && urgentBillCount > 0 && (
                   <span className="text-[11px] font-bold font-mono tabular-nums text-rose-700 dark:text-rose-400">
                     {urgentBillCount}
+                  </span>
+                )}
+                {item.id === 'settings' && waInboxItems.length > 0 && (
+                  <span className="text-[11px] font-bold font-mono tabular-nums text-green-700 dark:text-green-400">
+                    {waInboxItems.length}
                   </span>
                 )}
               </button>
@@ -1282,7 +1517,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => handleSelectNav('account')}
+              onClick={() => handleSelectNav('settings', 'account')}
               className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate hover:underline"
             >
               · {activeAccount.memberId === 'suami' ? 'Suami' : 'Istri'}
@@ -1349,7 +1584,8 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            {activeTab !== 'backup' && activeTab !== 'ewallets' && activeTab !== 'account' && (
+            {activeTab !== 'ewallets' &&
+              !(activeTab === 'settings' && settingsSection !== 'whatsapp') && (
               <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1">
                 <button
                   type="button"
@@ -1424,7 +1660,8 @@ export default function App() {
               </p>
             </div>
 
-            {activeTab !== 'backup' && activeTab !== 'ewallets' && activeTab !== 'account' && (
+            {activeTab !== 'ewallets' &&
+              !(activeTab === 'settings' && settingsSection !== 'whatsapp') && (
               <div className="flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1">
                 <button
                   type="button"
@@ -1614,8 +1851,10 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'account' && (
-            <AccountLoginView
+          {activeTab === 'settings' && (
+            <SettingsView
+              activeSection={settingsSection}
+              onSelectSection={setSettingsSection}
               accounts={accounts}
               activeAccountId={activeAccountId}
               onSwitchAccount={handleSwitchAccount}
@@ -1624,12 +1863,6 @@ export default function App() {
                 setIsLocked(true);
               }}
               onUpdateAccount={handleUpdateAccount}
-              onNotify={notify}
-            />
-          )}
-
-          {activeTab === 'backup' && (
-            <BackupView
               transactions={transactions}
               budgets={budgets}
               members={members}
@@ -1649,6 +1882,18 @@ export default function App() {
               onImportData={handleImportData}
               onResetSampleData={handleResetSampleData}
               onClearAllData={handleClearAllData}
+              selectedMonth={selectedMonth}
+              waConfig={waConfig}
+              waInboxItems={waInboxItems}
+              isSyncingWa={isSyncingWa}
+              onUpdateWaConfig={setWaConfig}
+              onSyncWaNow={() => syncWhatsAppInbox(false)}
+              onSaveWaInboxItem={handleSaveWhatsAppInboxItem}
+              onDismissWaInboxItem={handleDismissWhatsAppInboxItem}
+              onOpenBulkWaModal={() => {
+                setWaModalInitialText('');
+                setIsWhatsAppOpen(true);
+              }}
               onNotify={notify}
             />
           )}
@@ -1714,22 +1959,22 @@ export default function App() {
           type="button"
           onClick={() => setIsMobileMoreOpen(true)}
           className={`relative h-full flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-            ['bills', 'analytics', 'budgets', 'family', 'account', 'backup'].includes(activeTab)
+            ['bills', 'analytics', 'budgets', 'family', 'settings'].includes(activeTab)
               ? 'text-violet-700 dark:text-violet-300 font-semibold'
               : 'text-slate-500 dark:text-slate-400'
           }`}
         >
           <LayoutGrid
             className={`w-5 h-5 transition-transform ${
-              ['bills', 'analytics', 'budgets', 'family', 'account', 'backup'].includes(activeTab)
+              ['bills', 'analytics', 'budgets', 'family', 'settings'].includes(activeTab)
                 ? 'text-violet-600 dark:text-violet-400 scale-110'
                 : 'text-violet-600/80 dark:text-violet-400/80'
             }`}
           />
           <span>Menu</span>
-          {urgentBillCount > 0 && (
+          {urgentBillCount + waInboxItems.length > 0 && (
             <span className="absolute top-1.5 right-3 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center">
-              {urgentBillCount}
+              {urgentBillCount + waInboxItems.length}
             </span>
           )}
         </button>
@@ -1767,8 +2012,6 @@ export default function App() {
                   { id: 'analytics', label: 'Grafik Analitik' },
                   { id: 'budgets', label: 'Anggaran Bulanan' },
                   { id: 'family', label: 'Profil Keluarga' },
-                  { id: 'account', label: 'Login & Android APK' },
-                  { id: 'backup', label: 'Data & Ekspor' },
                 ] as const
               ).map((item) => {
                 const active = activeTab === item.id;
@@ -1787,6 +2030,31 @@ export default function App() {
                   </button>
                 );
               })}
+
+              <button
+                type="button"
+                onClick={() => handleSelectNav('settings')}
+                className={`col-span-2 min-h-[58px] flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-2xl border text-left transition-colors ${
+                  activeTab === 'settings'
+                    ? NAV_FEATURE_STYLES.settings.activeTileCard
+                    : `${NAV_FEATURE_STYLES.settings.tileCard} text-slate-800 dark:text-slate-200`
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {renderNavIcon('settings', activeTab === 'settings', 'badge')}
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold truncate">Pengaturan</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                      Akun Login, Data & Cadangan, Sinkron WhatsApp
+                    </p>
+                  </div>
+                </div>
+                {waInboxItems.length > 0 && (
+                  <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-green-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                    {waInboxItems.length}
+                  </span>
+                )}
+              </button>
             </div>
 
             <button
@@ -1828,7 +2096,13 @@ export default function App() {
       <WhatsAppModal
         isOpen={isWhatsAppOpen}
         members={members}
-        onClose={() => setIsWhatsAppOpen(false)}
+        phoneBindings={waConfig.phoneBindings}
+        processedFingerprints={waConfig.processedFingerprints}
+        initialText={waModalInitialText}
+        onClose={() => {
+          setIsWhatsAppOpen(false);
+          setWaModalInitialText('');
+        }}
         onSaveDrafts={handleSaveWhatsAppDrafts}
       />
 

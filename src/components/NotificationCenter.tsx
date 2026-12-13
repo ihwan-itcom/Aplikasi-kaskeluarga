@@ -164,6 +164,8 @@ function getTabLabel(tab: ActiveTab): string {
       return 'Grafik Analitik';
     case 'history':
       return 'Riwayat Transaksi';
+    case 'settings':
+      return 'Pengaturan';
     default:
       return 'Ringkasan';
   }
