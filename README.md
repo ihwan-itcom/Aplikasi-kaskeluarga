@@ -1,6 +1,16 @@
 # KasKeluarga
 
-Aplikasi web manajemen keuangan pribadi dan keluarga yang modern, responsif untuk HP maupun laptop, menggunakan format **Rupiah (IDR)**, antarmuka berbahasa Indonesia, serta penyimpanan lokal (`localStorage`) lengkap dengan fitur PWA dan konfigurasi build Android APK.
+Aplikasi manajemen keuangan pribadi dan keluarga yang modern, responsif untuk HP maupun laptop, menggunakan format **Rupiah (IDR)**, antarmuka berbahasa Indonesia, penyimpanan lokal (`localStorage`), cadangan cloud **Google Drive & Google Sheets**, sinkronisasi **WhatsApp**, serta dukungan **PWA** & build **Android APK**.
+
+📖 **[Baca Dokumentasi Lengkap (`docs/DOKUMENTASI.md`)](./docs/DOKUMENTASI.md)**
+
+---
+
+## Tangkapan Layar (Screenshots)
+
+| Ringkasan Dashboard & Filter | E-Wallet & Anggaran Bulanan | Pengaturan & Sinkron WhatsApp |
+| :---: | :---: | :---: |
+| ![Dashboard KasKeluarga](./docs/screenshots/dashboard-ringkasan.jpg) | ![E-Wallet dan Anggaran](./docs/screenshots/ewallet-anggaran.jpg) | ![Pengaturan dan Sinkron WhatsApp](./docs/screenshots/pengaturan-sinkron-whatsapp.jpg) |
 
 ---
 
@@ -8,49 +18,46 @@ Aplikasi web manajemen keuangan pribadi dan keluarga yang modern, responsif untu
 
 ### 1. Dashboard Ringkas & Filter Kategori
 - Ringkasan **Total Saldo**, **Pemasukan Bulan Ini**, **Pengeluaran Bulan Ini**, dan **Sisa Anggaran**.
-- Grafik komposisi pengeluaran per kategori secara interaktif.
-- **Filter Kategori** langsung di dashboard maupun daftar transaksi terbaru serta ringkasan dompet bersama dan pribadi.
+- Grafik komposisi pengeluaran per kategori secara interaktif dan perbandingan dompet **Bersama** vs **Pribadi**.
+- **Filter Kategori** langsung di dashboard maupun daftar transaksi terbaru.
 
-### 2. Pencatatan Transaksi Cepat & Input dari WhatsApp
-- Tambah, ubah, dan hapus pemasukan maupun pengeluaran dengan pilihan nominal cepat, tanggal, kategori, metode bayar (`QRIS`, `Transfer Bank`, `Tunai`, `E-Wallet`, `Kartu Debit/Kredit`), anggota keluarga, dan kepemilikan kas (**Bersama** / **Pribadi**).
-- **Input dari WhatsApp**: Tempel satu atau beberapa baris pesan chat WhatsApp keluarga untuk mendeteksi nominal (`50rb`, `150.000`, `1.2jt`), kategori, anggota, dan metode bayar secara otomatis sebelum disimpan.
-
-### 3. Menu E-Wallet Terintegrasi
+### 2. Menu E-Wallet Terintegrasi
 - Kelola saldo dompet digital (**GoPay**, **OVO**, **DANA**, **ShopeePay**, **LinkAja**, dan lainnya) untuk kas bersama maupun pribadi.
-- Fitur **Top Up** saldo serta pencatatan transaksi keluar yang otomatis menyinkronkan saldo E-Wallet terkait.
+- Fitur **Top Up** saldo serta pencatatan transaksi keluar yang otomatis memperbarui saldo E-Wallet terkait.
 
-### 4. Anggaran Bulanan & Peringatan
-- Atur batas anggaran bulanan per kategori pengeluaran.
-- Indikator status otomatis saat pemakaian **Aman**, **Mendekati Batas** ($\ge 80\%$), atau **Melewati Batas** ($\ge 100\%$).
+### 3. Pencatatan Transaksi, Riwayat & Filter Lengkap
+- Tambah, ubah, dan hapus pemasukan maupun pengeluaran dengan pilihan nominal cepat, tanggal, kategori, metode bayar (`QRIS`, `Transfer Bank`, `Tunai`, `E-Wallet`, `Kartu Debit/Kredit`), anggota keluarga, dan kepemilikan kas (**Bersama** / **Pribadi**).
+- Cari transaksi berdasarkan catatan dan saring per **bulan**, **kategori**, **jenis transaksi**, **anggota keluarga**, dan **jenis kas**.
 
-### 5. Riwayat & Filter Lengkap
-- Cari transaksi berdasarkan catatan, lalu saring per **bulan**, **kategori** (termasuk bar filter kategori cepat), **jenis transaksi** (Masuk/Keluar), **anggota keluarga**, dan **jenis kas** (Bersama/Pribadi).
+### 4. Anggaran Bulanan, Tagihan & Analitik
+- Atur batas anggaran bulanan per kategori dengan indikator status otomatis (**Aman**, **Mendekati Batas** $\ge 80\%$, dan **Melewati Batas** $\ge 100\%$).
+- Kelola jadwal tagihan rutin (Listrik PLN, PDAM, BPJS, SPP anak, dll.) dengan status jatuh tempo, pusat notifikasi dalam aplikasi & browser, serta pencatatan otomatis saat ditandai lunas.
+- Grafik analitik arus kas **6 bulan terakhir**, profil **3 anggota keluarga** (`Suami`, `Istri`, `Anak`), serta dukungan **Mode Terang** & **Mode Gelap**.
 
-### 6. Pengingat Tagihan & Notifikasi
-- Kelola jadwal tagihan rutin (Listrik PLN, PDAM, BPJS, SPP anak, dll.) lengkap dengan status jatuh tempo dan pencatatan otomatis saat ditandai lunas.
-- Pusat notifikasi dalam aplikasi dan dukungan notifikasi browser untuk peringatan tagihan maupun anggaran.
+### 5. Menu Pengaturan Terpadu (`Pengaturan`)
+Seluruh pengaturan akun, cadangan data, dan integrasi pesan digabungkan ke dalam satu halaman **Pengaturan** dengan 3 submenu:
 
-### 7. Profil 3 Anggota Keluarga & Keuangan Bersama
-- Dukungan profil untuk **Suami**, **Istri**, dan **Anak** lengkap dengan kontribusi pemasukan, total pengeluaran, dan pemisahan kas **Bersama** vs **Pribadi**.
-
-### 8. Grafik Analitik & Mode Tampilan
-- Visualisasi tren arus kas 6 bulan terakhir (pemasukan, pengeluaran, rasio tabungan, dan distribusi per anggota).
-- Tersedia **Mode Terang** dan **Mode Gelap** yang tersimpan otomatis.
-
-### 9. Menu Login 2 Akun (Suami & Istri)
-- Layar login dan menu pengelola 2 akun keluarga (`@suami` dan `@istri`) untuk berpindah akun, mengubah nama tampilan/username, mengunci aplikasi, serta memasang **PIN keamanan opsional** (disimpan lokal menggunakan hash SHA-256 bersalt).
-
-### 10. Penyimpanan Lokal, Ekspor & Impor Data
-- Seluruh data tersimpan otomatis di `localStorage` browser tanpa perlu server eksternal.
-- Mendukung **Ekspor CSV** (kompatibel Excel dengan UTF-8 BOM) serta **Ekspor/Impor Cadangan JSON** penuh (transaksi, anggaran, anggota keluarga, pengingat tagihan, dan E-Wallet).
+1. **Akun Login & Android**
+   - Manajemen 2 akun keluarga (`@suami` & `@istri`), ganti akun, kunci layar, serta **PIN keamanan opsional** (disimpan lokal dengan hash SHA-256 bersalt).
+   - Tombol instalasi **PWA** di HP/desktop dan panduan build **Android APK**.
+2. **Data & Cadangan (Lokal + Cloud Google Drive & Sheets)**
+   - **Google Drive**: Login Google (`Sign in with Google`) untuk mencadangkan dan memulihkan snapshot data keluarga secara aman ke Google Drive.
+   - **Google Sheets**: Buat/tautkan spreadsheet laporan dan aktifkan **pencatatan otomatis** setiap transaksi baru ke Google Sheets.
+   - **Ekspor & Impor Lokal**: Unduh dan pulihkan riwayat via **CSV** (UTF-8 BOM untuk Excel) maupun **JSON** penuh.
+3. **Sinkron WhatsApp**
+   - **Webhook Real-Time (`/api/whatsapp/webhook`)**: Terhubung dengan **Android MacroDroid/Tasker**, **Fonnte**, **Wablas**, maupun **WhatsApp Business Cloud API (Meta)** lengkap dengan token sinkronisasi, pemetaan nomor HP anggota keluarga, opsi **Auto-Sync**, dan alat uji coba langsung.
+   - **Bagikan dari HP Android (PWA Share Target)**: Kirim pesan transaksi dari WhatsApp HP langsung ke aplikasi KasKeluarga.
+   - **Impor Chat `.txt` & Anti-Duplikasi**: Tempel teks chat atau unggah file ekspor `.txt` WhatsApp untuk deteksi otomatis nominal (`50rb`, `150.000`, `1.2jt`), kategori, anggota, dan metode bayar.
+   - **Kirim Laporan ke WhatsApp**: Kirim ringkasan kas bulanan, pengingat tagihan jatuh tempo, dan posisi saldo e-wallet langsung via `wa.me`.
 
 ---
 
 ## Teknologi yang Digunakan
 
-- **Frontend**: React 19, TypeScript, Vite
-- **Styling & Ikon**: Tailwind CSS v4, Lucide React
-- **PWA & Offline**: `vite-plugin-pwa` (Web App Manifest & Workbox Service Worker)
+- **Frontend**: React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide React
+- **Backend / Webhook Bridge**: Express (`server.ts`) & Vercel Serverless Function (`api/whatsapp.ts`)
+- **Integrasi Cloud**: Firebase Authentication + Google Drive REST API & Google Sheets API
+- **PWA & Share Target**: `vite-plugin-pwa` (Web App Manifest, Workbox Service Worker, Android `share_target`)
 - **Packaging Android**: Capacitor (`capacitor.config.json`)
 
 ---
@@ -60,20 +67,23 @@ Aplikasi web manajemen keuangan pribadi dan keluarga yang modern, responsif untu
 Pastikan **Node.js** (disarankan versi 20 ke atas) sudah terpasang, lalu jalankan perintah berikut:
 
 ```bash
-# 1. Instal seluruh dependensi
+# 1. Instal seluruh dependensi (gunakan --legacy-peer-deps bila diperlukan)
 npm install
 
-# 2. Jalankan server pengembangan di port 3000
+# 2. (Opsional) Salin .env.example menjadi .env jika memakai webhook Meta Cloud API
+# cp .env.example .env
+
+# 3. Jalankan server Express + Vite di port 3000
 npm run dev
 
-# 3. Periksa tipe TypeScript
+# 4. Periksa tipe TypeScript
 npm run lint
 
-# 4. Build versi produksi ke folder dist/
+# 5. Build versi produksi ke folder dist/
 npm run build
 
-# 5. Pratinjau hasil build produksi
-npm run preview
+# 6. Jalankan server produksi Express
+npm start
 ```
 
 Buka `http://localhost:3000` di browser untuk mengakses aplikasi.
@@ -82,14 +92,16 @@ Buka `http://localhost:3000` di browser untuk mengakses aplikasi.
 
 ## Deploy Online ke Vercel (`vercel.app`)
 
-Proyek ini sudah dilengkapi konfigurasi **`vercel.json`** agar build Vite, routing SPA, serta Service Worker PWA berjalan lancar di Vercel tanpa perlu pengaturan Environment Variable tambahan.
+Proyek ini sudah dilengkapi konfigurasi **`.npmrc`**, **`vercel.json`**, dan **`api/whatsapp.ts`** agar instalasi dependensi, build Vite, routing SPA, PWA Service Worker, serta endpoint Webhook WhatsApp berjalan langsung di Vercel.
 
 ### Cara 1: Lewat GitHub + Dashboard Vercel (Disarankan)
 1. Push seluruh kode proyek ke repositori GitHub Anda.
 2. Buka [vercel.com](https://vercel.com), login, lalu klik **Add New... → Project**.
 3. Pilih repositori proyek **KasKeluarga**.
-4. Vercel akan otomatis membaca `vercel.json` (`Framework: Vite`, `Build Command: npm run build`, `Output Directory: dist`).
-5. Klik **Deploy** dan tunggu proses selesai hingga mendapatkan URL aktif `*.vercel.app`.
+4. Vercel akan otomatis membaca `vercel.json` (`Install Command: npm install --legacy-peer-deps`, `Build Command: npm run build`, `Output Directory: dist`).
+5. *(Opsional)* Tambahkan Environment Variables `WHATSAPP_VERIFY_TOKEN` dan `WHATSAPP_APP_SECRET` jika menggunakan Meta WhatsApp Cloud API.
+6. Klik **Deploy** hingga mendapatkan URL aktif `*.vercel.app`.
+7. **Penting untuk Google Drive & Sheets**: Tambahkan domain `*.vercel.app` Anda ke **Authorized Domains** di *Firebase Console → Authentication → Settings*.
 
 ### Cara 2: Lewat Vercel CLI
 ```bash
@@ -104,8 +116,8 @@ npx vercel --prod
 
 ### Opsi 1: Instal Langsung sebagai PWA (Paling Cepat)
 1. Buka aplikasi di **Google Chrome** pada HP Android.
-2. Tekan tombol **Install Aplikasi** di header/sidebar atau di menu **Akun Login & Android** (atau pilih *Tambahkan ke Layar Utama* dari menu Chrome).
-3. Aplikasi akan terpasang dengan ikon sendiri dan berjalan seperti aplikasi Android native.
+2. Tekan tombol **Install Aplikasi** di header atau di menu **Pengaturan → Akun Login & Android** (atau pilih *Tambahkan ke Layar Utama* dari menu Chrome).
+3. Setelah terpasang, Anda juga bisa memakai menu **Bagikan (Share)** dari WhatsApp ke **KasKeluarga**.
 
 ### Opsi 2: Kompilasi File `.APK` Menggunakan Capacitor
 Proyek ini sudah menyertakan `capacitor.config.json` (`appId: id.kaskeluarga.app`, `webDir: dist`). Untuk menghasilkan file `.apk`, jalankan perintah berikut di komputer yang sudah memiliki **Java JDK** dan **Android Studio / Android SDK**:
@@ -126,7 +138,7 @@ File APK hasil kompilasi akan tersedia di:
 
 ## Format Contoh Input WhatsApp
 
-Di menu **Input WhatsApp**, Anda dapat menempel pesan chat seperti berikut:
+Di modal **Input WhatsApp** maupun webhook, pesan seperti berikut akan terurai otomatis:
 
 ```text
 [12/12/2026, 09:15] Istri: Belanja sayur dan lauk dapur 145rb QRIS
@@ -140,22 +152,37 @@ Gaji bonus lembur masuk 1.2jt transfer bank
 ## Struktur Proyek
 
 ```text
+├── .env.example                # Contoh variabel lingkungan (GEMINI_API_KEY, APP_URL, WhatsApp Webhook)
+├── .npmrc                      # Konfigurasi legacy-peer-deps untuk kompatibilitas npm install / Vercel
 ├── capacitor.config.json       # Konfigurasi Capacitor untuk build Android APK
-├── vercel.json                 # Konfigurasi deploy Vercel (Vite, SPA rewrite, cache PWA)
+├── firebase-applet-config.json # Konfigurasi Firebase Authentication untuk Google Drive & Sheets
+├── server.ts                   # Server Express (Vite dev middleware, API WhatsApp Webhook/Inbox, produksi)
+├── vercel.json                 # Konfigurasi deploy Vercel (installCommand, API rewrite, SPA fallback, PWA cache)
 ├── index.html                  # Entry HTML & meta tag PWA
 ├── metadata.json               # Metadata aplikasi KasKeluarga
 ├── package.json                # Skrip dan daftar dependensi
-├── vite.config.ts              # Konfigurasi Vite, Tailwind, & VitePWA
+├── vite.config.ts              # Konfigurasi Vite, Tailwind CSS v4, & VitePWA (termasuk share_target)
+├── api/
+│   └── whatsapp.ts             # Serverless function Vercel untuk /api/whatsapp/:action
+├── docs/
+│   ├── DOKUMENTASI.md          # Panduan lengkap fitur, integrasi WA, Google Drive/Sheets, & deployment
+│   └── screenshots/            # Tangkapan layar aplikasi untuk dokumentasi
 ├── public/                     # Ikon PWA (SVG, 192px, 512px, maskable, Apple touch)
 └── src/
-    ├── App.tsx                 # State utama, navigasi, dan sinkronisasi localStorage
+    ├── App.tsx                 # State utama, navigasi, auto-sync WhatsApp/Sheets, & localStorage
     ├── index.css               # Konfigurasi Tailwind CSS v4 & dark mode
-    ├── types/finance.ts        # Definisi tipe TypeScript (transaksi, akun, e-wallet, dll.)
-    ├── constants/finance.ts    # Kategori, metode bayar, seed data, & storage keys
+    ├── types/finance.ts        # Definisi tipe TypeScript (transaksi, akun, pengaturan, WA, Sheets)
+    ├── constants/finance.ts    # Kategori, metode bayar, seed data, konfigurasi WA, & storage keys
     ├── hooks/usePWAInstall.ts  # Hook deteksi & prompt instalasi PWA
+    ├── server/
+    │   └── whatsappStore.ts    # Penyimpanan antrean pesan webhook WhatsApp & validasi token
+    ├── services/
+    │   ├── googleAuth.ts       # Autentikasi Google (Firebase Auth Popup + token Drive & Sheets)
+    │   ├── googleWorkspace.ts  # API Google Drive (backup/restore) & Google Sheets (log otomatis/laporan)
+    │   └── whatsappSync.ts     # Client sinkronisasi inbox WhatsApp, health check, & test webhook
     ├── utils/
     │   ├── auth.ts             # Hashing & verifikasi PIN SHA-256 bersalt (Web Crypto)
-    │   └── format.ts           # Format IDR, parser WhatsApp, ekspor/impor CSV & JSON
+    │   └── format.ts           # Format IDR, parser WhatsApp/anti-duplikasi, generator laporan WA, CSV & JSON
     └── components/
         ├── AccountLoginView.tsx
         ├── AnalyticsView.tsx
@@ -164,20 +191,25 @@ Gaji bonus lembur masuk 1.2jt transfer bank
         ├── BudgetsView.tsx
         ├── CategoryChart.tsx
         ├── CategoryIcon.tsx
+        ├── CloudBackupPanel.tsx
         ├── DashboardView.tsx
         ├── EWalletsView.tsx
         ├── FamilyView.tsx
+        ├── GoogleSignInButton.tsx
         ├── LoginScreen.tsx
         ├── NotificationCenter.tsx
+        ├── SettingsView.tsx
         ├── TransactionModal.tsx
         ├── TransactionsView.tsx
-        └── WhatsAppModal.tsx
+        ├── WhatsAppModal.tsx
+        └── WhatsAppSyncView.tsx
 ```
 
 ---
 
 ## Catatan Privasi & Keamanan
 
-- Tidak ada kata sandi atau PIN bawaan yang ditanam di dalam kode sumber; akun pengguna dimulai tanpa PIN dan pengguna dapat mengatur PIN masing-masing lewat menu **Akun Login & Android**.
-- PIN pengguna diproses secara lokal menggunakan Web Crypto API (SHA-256 dengan random salt) sebelum disimpan di `localStorage`.
-- Disarankan melakukan **Ekspor JSON** secara berkala di menu **Data & Cadangan** agar riwayat keuangan tetap aman saat berpindah perangkat atau membersihkan data browser.
+- Tidak ada kata sandi, PIN bawaan, maupun API key rahasia yang ditanam di kode sumber frontend.
+- PIN pengguna diproses secara lokal menggunakan Web Crypto API (**SHA-256 dengan random salt**) sebelum disimpan di `localStorage`.
+- Endpoint `/api/whatsapp/inbox` hanya mengembalikan pesan yang sesuai dengan **Bearer Sync Token** milik pengguna.
+- Disarankan melakukan **Cadangan Google Drive** atau **Ekspor JSON** secara berkala di menu **Pengaturan → Data & Cadangan**.
